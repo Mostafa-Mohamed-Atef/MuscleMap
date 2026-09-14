@@ -1,0 +1,247 @@
+/* ═══════════════════════════════════════════════════════════════
+   Dashboard & Body Map Styles
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ─── Dashboard Layout ───────────────────────────────────────── */
+.dashboard {
+  padding: var(--space-8);
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.dashboard-header {
+  margin-bottom: var(--space-8);
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  gap: var(--space-8);
+  align-items: start;
+}
+
+@media (max-width: 1024px) {
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ─── Body Map Container ─────────────────────────────────────── */
+.body-map-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.body-map-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.view-toggle {
+  display: flex;
+  background: var(--bg-tertiary);
+  border-radius: var(--radius-full);
+  padding: 3px;
+  border: 1px solid var(--border);
+}
+
+.view-btn {
+  padding: var(--space-2) var(--space-5);
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-family);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-base);
+}
+
+.view-btn:hover {
+  color: var(--text-primary);
+}
+
+.view-btn-active {
+  background: var(--accent-gradient);
+  color: white;
+  box-shadow: var(--accent-glow);
+}
+
+/* ─── Body Map Model (react-body-highlighter) ────────────────── */
+.body-map-model-wrapper {
+  position: relative;
+  width: 100%;
+  max-width: 350px;
+}
+
+/* Style the SVG polygons rendered by react-body-highlighter */
+.body-map-model-wrapper polygon {
+  transition: fill 0.2s ease, opacity 0.2s ease;
+  cursor: pointer;
+}
+
+.body-map-model-wrapper polygon:hover {
+  filter: drop-shadow(0 0 6px hsla(245, 80%, 65%, 0.5));
+}
+
+.body-map-hint {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+/* ─── Hover Tooltip ──────────────────────────────────────────── */
+.muscle-tooltip {
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  z-index: 10;
+  pointer-events: none;
+  white-space: nowrap;
+  box-shadow: var(--shadow-lg);
+}
+
+.tooltip-name {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.tooltip-group {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+/* ─── Muscle Detail Panel ────────────────────────────────────── */
+.muscle-detail-panel {
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.panel-title {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  margin-bottom: var(--space-2);
+}
+
+.panel-section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: var(--space-4);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.panel-empty {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  text-align: center;
+  padding: var(--space-8) 0;
+}
+
+/* ─── Exercise List (in panel) ───────────────────────────────── */
+.exercise-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.exercise-item {
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.exercise-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.exercise-name {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.exercise-link {
+  color: var(--text-muted);
+  transition: color var(--transition-base);
+}
+
+.exercise-link:hover {
+  color: var(--accent-primary);
+}
+
+.exercise-muscles-tags {
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+}
+
+.panel-actions {
+  display: flex;
+  gap: var(--space-3);
+}
+
+/* ─── Recent Workouts Section ────────────────────────────────── */
+.recent-section {
+  margin-top: var(--space-8);
+}
+
+.recent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.workout-card {
+  padding: var(--space-5);
+}
+
+.workout-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--space-3);
+}
+
+.workout-card-title {
+  font-size: var(--text-base);
+  font-weight: 700;
+}
+
+.workout-card-meta {
+  display: flex;
+  gap: var(--space-4);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}

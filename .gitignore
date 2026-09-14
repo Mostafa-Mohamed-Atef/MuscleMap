@@ -1,0 +1,23 @@
+# ─── Environment ─────────────────────────────────────────────
+.env
+.env.local
+.env.production
+.env.example
+# ─── OS files ────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ─── Editors / IDEs ──────────────────────────────────────────
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*.code-workspace
+
+# ─── Docker ──────────────────────────────────────────────────
+# Keep docker-compose.yml tracked, ignore temp volumes
+docker-compose.override.yml

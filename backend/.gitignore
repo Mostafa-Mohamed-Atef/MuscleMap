@@ -1,0 +1,37 @@
+# ─── Python ──────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+
+# ─── Virtual Environment ────────────────────────────────────
+venv/
+.venv/
+env/
+
+# ─── Environment ─────────────────────────────────────────────
+.env
+.env.local
+
+# ─── Django ──────────────────────────────────────────────────
+*.sqlite3
+db.sqlite3
+staticfiles/
+media/
+
+# ─── Testing / Coverage ─────────────────────────────────────
+.pytest_cache/
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+
+# ─── Distribution / Build ───────────────────────────────────
+*.egg-info/
+dist/
+build/
+
+# ─── Misc ────────────────────────────────────────────────────
+*.log
+.DS_Store
+Thumbs.db

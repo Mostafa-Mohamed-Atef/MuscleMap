@@ -3,7 +3,6 @@ Django settings for MuscleMap project — base configuration.
 Shared across all environments.
 """
 
-import os
 from datetime import timedelta
 from pathlib import Path
 
@@ -120,6 +119,10 @@ REST_FRAMEWORK = {
         "rest_framework.filters.SearchFilter",
         "rest_framework.filters.OrderingFilter",
     ],
+    # Counted in memory per process; move CACHES to a shared store before
+    # running several server processes.
+    "DEFAULT_THROTTLE_RATES": {"login": "10/min", "register": "20/hour"},
+    "NUM_PROXIES": config("NUM_PROXIES", default=0, cast=int),
 }
 
 # ─── Simple JWT ──────────────────────────────────────────────
@@ -150,24 +153,3 @@ CSRF_TRUSTED_ORIGINS = config(
     default="http://localhost:5173,http://127.0.0.1:5173",
     cast=Csv(),
 )
-
-# ─── Redis / Cache ───────────────────────────────────────────
-REDIS_URL = config("REDIS_URL", default="redis://localhost:6379/0")
-
-CACHES = {
-    "default": {
-        "BACKEND": "django_redis.cache.RedisCache",
-        "LOCATION": REDIS_URL,
-        "OPTIONS": {
-            "CLIENT_CLASS": "django_redis.client.DefaultClient",
-        },
-    }
-}
-
-# ─── Celery ──────────────────────────────────────────────────
-CELERY_BROKER_URL = REDIS_URL
-CELERY_RESULT_BACKEND = REDIS_URL
-CELERY_ACCEPT_CONTENT = ["json"]
-CELERY_TASK_SERIALIZER = "json"
-CELERY_RESULT_SERIALIZER = "json"
-CELERY_TIMEZONE = "UTC"

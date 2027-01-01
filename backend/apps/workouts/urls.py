@@ -19,6 +19,11 @@ urlpatterns = [
         views.WorkoutExerciseDetailView.as_view(),
         name="workout-exercise-detail",
     ),
+    path(
+        "workouts/<uuid:workout_id>/reorder/",
+        views.WorkoutReorderView.as_view(),
+        name="workout-reorder",
+    ),
     # Start a session from a template
     path(
         "workouts/<uuid:workout_id>/start-session/",

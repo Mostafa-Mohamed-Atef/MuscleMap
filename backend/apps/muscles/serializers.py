@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.utils.text import slugify
 from rest_framework import serializers
 
@@ -75,32 +76,48 @@ class ExerciseCreateSerializer(serializers.ModelSerializer):
         model = Exercise
         fields = ["name", "description", "video_url", "muscle_targets"]
 
+    def validate_name(self, value):
+        same_name = Exercise.objects.filter(
+            user=self.context["request"].user, name__iexact=value
+        )
+        if self.instance:
+            same_name = same_name.exclude(pk=self.instance.pk)
+        if same_name.exists():
+            raise serializers.ValidationError("You already have an exercise with this name.")
+        return value
+
+    def validate_muscle_targets(self, targets):
+        muscles = [target["muscle"] for target in targets]
+        if len(muscles) != len(set(muscles)):
+            raise serializers.ValidationError("Each muscle can be added only once.")
+        return targets
+
+    @transaction.atomic
     def create(self, validated_data):
-        muscle_targets_data = validated_data.pop("muscle_targets", [])
-        # Auto-generate slug from name
-        validated_data["slug"] = slugify(validated_data["name"])
-        validated_data["user"] = self.context["request"].user
-        exercise = Exercise.objects.create(**validated_data)
-
-        for target_data in muscle_targets_data:
-            ExerciseMuscle.objects.create(exercise=exercise, **target_data)
-
+        targets = validated_data.pop("muscle_targets", [])
+        exercise = Exercise.objects.create(
+            user=self.context["request"].user,
+            slug=slugify(validated_data["name"]),
+            **validated_data,
+        )
+        self._save_targets(exercise, targets)
         return exercise
 
+    @transaction.atomic
     def update(self, instance, validated_data):
-        muscle_targets_data = validated_data.pop("muscle_targets", None)
-
-        if "name" in validated_data:
-            validated_data["slug"] = slugify(validated_data["name"])
-
-        for attr, value in validated_data.items():
-            setattr(instance, attr, value)
-        instance.save()
-
-        # Replace muscle targets if provided
-        if muscle_targets_data is not None:
+        targets = validated_data.pop("muscle_targets", None)
+        instance = super().update(instance, validated_data)
+        if targets is not None:
             instance.muscle_targets.all().delete()
-            for target_data in muscle_targets_data:
-                ExerciseMuscle.objects.create(exercise=instance, **target_data)
-
+            self._save_targets(instance, targets)
         return instance
+
+    def _save_targets(self, exercise, targets):
+        ExerciseMuscle.objects.bulk_create(
+            ExerciseMuscle(exercise=exercise, **target) for target in targets
+        )
+
+    def to_representation(self, instance):
+        # Return the saved exercise with its id, like the read endpoints do.
+        fresh = Exercise.objects.prefetch_related("muscle_targets__muscle").get(pk=instance.pk)
+        return ExerciseSerializer(fresh, context=self.context).data

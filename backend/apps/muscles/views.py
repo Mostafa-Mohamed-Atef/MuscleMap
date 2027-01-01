@@ -1,10 +1,8 @@
-from rest_framework import generics, filters, status
+from rest_framework import filters, generics
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from django_filters.rest_framework import DjangoFilterBackend
-from django.utils.decorators import method_decorator
-from django.views.decorators.cache import cache_page
 
 from common.permissions import IsOwner
 from .models import MuscleGroup, Muscle, Exercise
@@ -59,12 +57,10 @@ class MuscleMapView(APIView):
     """
     GET /api/muscles/map/ — Optimized endpoint for the body map component.
     Returns all muscles with svg_id mappings in a single request.
-    Cached for 24 hours since muscle data rarely changes.
     """
 
     permission_classes = [AllowAny]
 
-    @method_decorator(cache_page(60 * 60 * 24))  # 24h cache
     def get(self, request):
         muscles = Muscle.objects.select_related("muscle_group").all()
         serializer = MuscleMapSerializer(muscles, many=True)

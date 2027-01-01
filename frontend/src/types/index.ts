@@ -46,15 +46,6 @@ export interface Muscle {
   muscle_group_slug: string;
 }
 
-export interface MuscleMapEntry {
-  id: string;
-  name: string;
-  slug: string;
-  svg_id: string;
-  body_side: 'front' | 'back' | 'both';
-  muscle_group: { slug: string; name: string };
-}
-
 export type MuscleRole = 'primary' | 'secondary' | 'stabilizer';
 
 export interface ExerciseMuscle {
@@ -174,6 +165,39 @@ export interface PreviousSet {
   reps: number;
   weight_kg: number | string | null;
   performed_at: string;
+}
+
+// ─── Statistics ─────────────────────────────────────────────
+
+export interface MuscleStat {
+  slug: string;
+  name: string;
+  svg_id: string;
+  body_side: string;
+  muscle_group: string;
+  weekly_sets: number;
+  level: number; // 0 = not trained, 4 = very high
+  last_trained: string | null;
+}
+
+export interface ExerciseProgress {
+  session: string;
+  performed_at: string;
+  best_set: { weight_kg: number; reps: number };
+  estimated_1rm: number | null;
+  volume_kg: number;
+}
+
+export interface TrainingSummary {
+  sessions_this_week: number;
+  week_streak: number;
+  records: {
+    exercise: string;
+    exercise_name: string;
+    performed_at: string;
+    estimated_1rm: number;
+    improvement_kg: number;
+  }[];
 }
 
 // ─── API Types ──────────────────────────────────────────────

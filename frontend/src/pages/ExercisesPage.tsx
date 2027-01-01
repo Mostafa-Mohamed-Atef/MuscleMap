@@ -1,6 +1,6 @@
 import { useDeferredValue, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { musclesApi } from '../api/muscles';
@@ -71,7 +71,7 @@ export function ExercisesPage() {
           {exercises.items.map((ex) => (
             <li key={ex.id} className="glass-card exercise-card">
               <div className="row-between">
-                <h2 className="card-title" dir="auto">{ex.name}</h2>
+                <h2 className="card-title" dir="auto"><Link to={`/exercises/${ex.id}`}>{ex.name}</Link></h2>
                 <div className="row">
                   {ex.video_url && (
                     <a className="btn btn-ghost btn-icon" href={ex.video_url} target="_blank" rel="noopener noreferrer" aria-label={`Watch ${ex.name}`}>

@@ -1,13 +1,10 @@
 import api from './client';
 import type {
-  MuscleMapEntry, Muscle,
+  Muscle,
   Exercise, ExerciseCreateData, PaginatedResponse,
 } from '../types';
 
 export const musclesApi = {
-  getMap: () =>
-    api.get<MuscleMapEntry[]>('/muscles/map/'),
-
   getMuscles: (params?: { body_side?: string }) =>
     api.get<Muscle[]>('/muscles/', { params }),
 

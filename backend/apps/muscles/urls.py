@@ -5,8 +5,6 @@ from . import views
 app_name = "muscles"
 
 urlpatterns = [
-    # Muscle map (optimized for frontend)
-    path("muscles/map/", views.MuscleMapView.as_view(), name="muscle-map"),
     # Muscle groups
     path("muscles/groups/", views.MuscleGroupListView.as_view(), name="muscle-group-list"),
     path("muscles/groups/<slug:slug>/", views.MuscleGroupDetailView.as_view(), name="muscle-group-detail"),

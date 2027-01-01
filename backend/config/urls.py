@@ -12,6 +12,7 @@ urlpatterns = [
     path("api/auth/", include("apps.accounts.urls")),
     path("api/", include("apps.muscles.urls")),
     path("api/", include("apps.workouts.urls")),
+    path("api/", include("apps.stats.urls")),
 ]
 
 if settings.DEBUG:

@@ -3,14 +3,11 @@ from django.db.models import Q
 from django_filters.rest_framework import BooleanFilter, CharFilter, DjangoFilterBackend, FilterSet
 from rest_framework import generics
 from rest_framework.permissions import SAFE_METHODS, AllowAny, IsAuthenticated
-from rest_framework.response import Response
-from rest_framework.views import APIView
 
 from .models import MuscleGroup, Muscle, Exercise
 from .serializers import (
     MuscleGroupSerializer,
     MuscleSerializer,
-    MuscleMapSerializer,
     ExerciseSerializer,
     ExerciseCreateSerializer,
 )
@@ -52,20 +49,6 @@ class MuscleDetailView(generics.RetrieveAPIView):
     serializer_class = MuscleSerializer
     permission_classes = [AllowAny]
     lookup_field = "slug"
-
-
-class MuscleMapView(APIView):
-    """
-    GET /api/muscles/map/ — Optimized endpoint for the body map component.
-    Returns all muscles with svg_id mappings in a single request.
-    """
-
-    permission_classes = [AllowAny]
-
-    def get(self, request):
-        muscles = Muscle.objects.select_related("muscle_group").all()
-        serializer = MuscleMapSerializer(muscles, many=True)
-        return Response(serializer.data)
 
 
 class ExerciseFilter(FilterSet):

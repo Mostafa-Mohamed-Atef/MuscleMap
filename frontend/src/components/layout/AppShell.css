@@ -10,7 +10,8 @@
 /* ─── Sidebar ────────────────────────────────────────────────── */
 .sidebar {
   width: 260px;
-  min-height: 100vh;
+  flex-shrink: 0;
+  height: 100vh;
   background: var(--bg-secondary);
   border-right: 1px solid var(--glass-border);
   display: flex;
@@ -129,39 +130,50 @@
 /* ─── Main Content ───────────────────────────────────────────── */
 .main-content {
   flex: 1;
+  min-width: 0;
   min-height: 100vh;
-  overflow-y: auto;
 }
 
-/* ─── Responsive ─────────────────────────────────────────────── */
+/* ─── Phones: the sidebar becomes a bar at the bottom ────────── */
 @media (max-width: 768px) {
   .sidebar {
-    width: 72px;
-    padding: var(--space-4) var(--space-2);
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 10;
+    width: auto;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    padding: var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom));
+    border-right: 0;
+    border-top: 1px solid var(--border);
   }
 
-  .brand-text,
-  .nav-link span,
-  .user-details {
+  .sidebar-brand,
+  .user-info,
+  .nav-link span {
     display: none;
   }
 
-  .sidebar-brand {
-    justify-content: center;
+  .sidebar-nav {
+    flex-direction: row;
+    justify-content: space-around;
   }
 
   .nav-link {
-    justify-content: center;
     padding: var(--space-3);
   }
 
   .nav-link-active {
     box-shadow: none;
-    background: hsla(245, 80%, 65%, 0.15);
   }
 
   .sidebar-footer {
-    flex-direction: column;
-    gap: var(--space-2);
+    padding: 0;
+    border: 0;
+  }
+
+  .main-content {
+    padding-bottom: 5rem;
   }
 }

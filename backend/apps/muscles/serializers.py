@@ -26,21 +26,6 @@ class MuscleGroupSerializer(serializers.ModelSerializer):
         fields = ["id", "name", "slug", "description", "display_order", "muscles"]
 
 
-class MuscleMapSerializer(serializers.ModelSerializer):
-    """
-    Lightweight serializer optimized for the body map component.
-    Returns only the data needed to map SVG regions to backend records.
-    """
-    muscle_group = serializers.SerializerMethodField()
-
-    class Meta:
-        model = Muscle
-        fields = ["id", "name", "slug", "svg_id", "body_side", "muscle_group"]
-
-    def get_muscle_group(self, obj):
-        return {"slug": obj.muscle_group.slug, "name": obj.muscle_group.name}
-
-
 class ExerciseMuscleSerializer(serializers.ModelSerializer):
     """Serializer for the exercise–muscle junction."""
     muscle_name = serializers.CharField(source="muscle.name", read_only=True)

@@ -1,189 +1,60 @@
-import { useState, useMemo, useCallback } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import Model from 'react-body-highlighter';
-import type { IExerciseData, IMuscleStats, Muscle } from 'react-body-highlighter';
-import { musclesApi } from '../../api/muscles';
-import type { MuscleMapEntry, Exercise } from '../../types';
-import { RotateCcw, Search, ExternalLink, Plus, ChevronRight } from 'lucide-react';
-import { Link } from 'react-router';
-import { motion } from 'framer-motion';
-import './Dashboard.css';
-
-/*
-  Body map powered by react-body-highlighter.
-  The library's muscle slugs (chest, biceps, quadriceps, etc.)
-  match the Muscle.svg_id values seeded in the Django backend.
-*/
+import { HEATMAP_COLORS, LEVELS, heatmapData, muscleAt } from '../../lib/heatmap';
+import type { MuscleStat } from '../../types';
 
 interface BodyMapProps {
-  onMuscleSelect: (muscle: MuscleMapEntry | null) => void;
-  selectedMuscle: MuscleMapEntry | null;
+  stats: MuscleStat[];
+  selectedSlug?: string;
+  onSelect: (slug: string | undefined) => void;
 }
 
-export function BodyMap({ onMuscleSelect, selectedMuscle }: BodyMapProps) {
+export function BodyMap({ stats, selectedSlug, onSelect }: BodyMapProps) {
   const [view, setView] = useState<'front' | 'back'>('front');
 
-  const { data: muscleMap = [] } = useQuery({
-    queryKey: ['muscle-map'],
-    queryFn: () => musclesApi.getMap().then((r) => r.data),
-    staleTime: 1000 * 60 * 60, // 1h cache
-  });
-
-  // Build lookup: svg_id → MuscleMapEntry
-  const muscleIndex = useMemo(() => {
-    const map = new Map<string, MuscleMapEntry>();
-    muscleMap.forEach((m) => map.set(m.svg_id, m));
-    return map;
-  }, [muscleMap]);
-
-  const highlightData: IExerciseData[] = selectedMuscle
-    ? [{ name: 'selected', muscles: [selectedMuscle.svg_id as Muscle], frequency: 1 }]
-    : [];
-
-  const handleMuscleClick = useCallback(
-    (stats: IMuscleStats) => {
-      const svgId = stats.muscle;
-      const muscle = muscleIndex.get(svgId);
-      if (muscle) {
-        onMuscleSelect(selectedMuscle?.svg_id === svgId ? null : muscle);
-      }
-    },
-    [muscleIndex, onMuscleSelect, selectedMuscle],
-  );
+  const handleClick = ({ muscle }: { muscle: string }) => {
+    const slug = muscleAt(stats, muscle)?.slug;
+    if (slug) onSelect(slug === selectedSlug ? undefined : slug);
+  };
 
   return (
     <div className="body-map-container">
-      <div className="body-map-controls">
-        <div className="view-toggle">
+      <div className="view-toggle" role="group" aria-label="Side of the body">
+        {(['front', 'back'] as const).map((side) => (
           <button
-            className={`view-btn ${view === 'front' ? 'view-btn-active' : ''}`}
-            onClick={() => setView('front')}
+            key={side}
+            className={`view-btn ${view === side ? 'view-btn-active' : ''}`}
+            onClick={() => setView(side)}
+            aria-pressed={view === side}
           >
-            Front
+            {side === 'front' ? 'Front' : 'Back'}
           </button>
-          <button
-            className={`view-btn ${view === 'back' ? 'view-btn-active' : ''}`}
-            onClick={() => setView('back')}
-          >
-            Back
-          </button>
-        </div>
-        <button
-          className="btn btn-ghost btn-sm"
-          onClick={() => { onMuscleSelect(null); setView('front'); }}
-          title="Reset view"
-        >
-          <RotateCcw size={16} />
-        </button>
+        ))}
       </div>
 
-      <div className="body-map-model-wrapper">
+      {/* The muscle list beside the map offers the same data and actions to keyboards and screen readers */}
+      <div className="body-map-model-wrapper" aria-hidden>
         <Model
-          data={highlightData}
+          data={heatmapData(stats, selectedSlug)}
           type={view === 'front' ? 'anterior' : 'posterior'}
-          onClick={handleMuscleClick}
-          bodyColor="hsla(225, 20%, 22%, 0.9)"
-          highlightedColors={['hsla(245, 80%, 65%, 0.85)']}
-          style={{ width: '100%', maxWidth: '350px', margin: '0 auto' }}
+          onClick={handleClick}
+          bodyColor="var(--level-0)"
+          highlightedColors={HEATMAP_COLORS}
           svgStyle={{ width: '100%', height: 'auto' }}
         />
-
       </div>
 
-      <p className="body-map-hint">
-        {view === 'front' ? 'Front View' : 'Back View'} — Click a muscle to explore
-      </p>
+      <div>
+        <p className="hint" id="legend-title">Sets per week (a rule of thumb, not medical advice)</p>
+        <ul className="heatmap-legend" aria-labelledby="legend-title">
+          {LEVELS.map(({ label, range }, level) => (
+            <li key={label}>
+              <span className="swatch" style={{ background: `var(--level-${level})` }} />
+              {label} ({range})
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
-  );
-}
-
-
-/* ─── Muscle Detail Panel ────────────────────────────────────── */
-
-interface MuscleDetailPanelProps {
-  muscle: MuscleMapEntry;
-  onClose: () => void;
-}
-
-export function MuscleDetailPanel({ muscle, onClose }: MuscleDetailPanelProps) {
-  const { data: exercises = [], isLoading } = useQuery({
-    queryKey: ['exercises', 'panel', muscle.slug],
-    queryFn: () => musclesApi.getExercises({ muscle: muscle.slug }).then((r) => r.data.results),
-  });
-
-  return (
-    <motion.div
-      className="muscle-detail-panel glass-card"
-      initial={{ opacity: 0, x: 30 }}
-      animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: 30 }}
-      transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-    >
-      <div className="panel-header">
-        <div>
-          <h2 className="panel-title">{muscle.name}</h2>
-          <span className="badge badge-primary">{muscle.muscle_group.name}</span>
-        </div>
-        <button className="btn btn-ghost btn-sm" onClick={onClose}>✕</button>
-      </div>
-
-      <div className="panel-section">
-        <h3 className="panel-section-title">
-          <Search size={16} />
-          Exercises ({exercises.length})
-        </h3>
-
-        {isLoading ? (
-          <div className="panel-loading">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="skeleton" style={{ height: 52, marginBottom: 8 }} />
-            ))}
-          </div>
-        ) : exercises.length === 0 ? (
-          <p className="panel-empty">
-            No exercises yet for this muscle. Create one below!
-          </p>
-        ) : (
-          <div className="exercise-list">
-            {exercises.map((ex: Exercise) => (
-              <div key={ex.id} className="exercise-item glass-card-hover">
-                <div className="exercise-info">
-                  <span className="exercise-name">{ex.name}</span>
-                  {ex.video_url && (
-                    <a
-                      href={ex.video_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="exercise-link"
-                      title="Watch on YouTube"
-                    >
-                      <ExternalLink size={14} />
-                    </a>
-                  )}
-                </div>
-                <div className="exercise-muscles-tags">
-                  {ex.muscle_targets.map((mt) => (
-                    <span key={mt.id} className={`badge badge-${mt.role === 'primary' ? 'primary' : 'secondary'}`}>
-                      {mt.role}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className="panel-actions">
-        <Link to={`/exercises?muscle=${muscle.slug}&new=1`} className="btn btn-primary btn-sm">
-          <Plus size={16} />
-          Create Exercise
-        </Link>
-        <Link to="/workouts" className="btn btn-secondary btn-sm">
-          <ChevronRight size={16} />
-          View Workouts
-        </Link>
-      </div>
-    </motion.div>
   );
 }

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useAuth } from '../context/AuthContext';
+import { errorMessage } from '../lib/errors';
 import { Zap } from 'lucide-react';
 import './Auth.css';
 
@@ -21,8 +22,7 @@ export function LoginPage() {
       await login(email, password);
       navigate('/');
     } catch (err: unknown) {
-      const axiosErr = err as { response?: { data?: { detail?: string } } };
-      setError(axiosErr.response?.data?.detail || 'Login failed. Please try again.');
+      setError(errorMessage(err));
     } finally {
       setIsSubmitting(false);
     }
@@ -38,7 +38,7 @@ export function LoginPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="auth-form">
-          {error && <div className="auth-error">{error}</div>}
+          {error && <div className="auth-error" role="alert">{error}</div>}
 
           <div className="input-group">
             <label className="input-label" htmlFor="email">Email</label>

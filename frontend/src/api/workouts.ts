@@ -1,14 +1,14 @@
 import api from './client';
 import type {
   Workout, WorkoutListItem, WorkoutSession,
-  WorkoutSessionListItem, ExerciseSet,
+  WorkoutSessionListItem, ExerciseSet, PreviousSet,
   PaginatedResponse,
 } from '../types';
 
 export const workoutsApi = {
   // Workout templates
-  getWorkouts: () =>
-    api.get<PaginatedResponse<WorkoutListItem>>('/workouts/'),
+  getWorkouts: (page = 1) =>
+    api.get<PaginatedResponse<WorkoutListItem>>('/workouts/', { params: { page } }),
 
   getWorkout: (id: string) =>
     api.get<Workout>(`/workouts/${id}/`),
@@ -26,8 +26,8 @@ export const workoutsApi = {
   addExerciseToWorkout: (workoutId: string, data: { exercise: string; notes?: string }) =>
     api.post(`/workouts/${workoutId}/exercises/`, data),
 
-  updateWorkoutExercise: (workoutId: string, exerciseId: string, data: Record<string, unknown>) =>
-    api.patch(`/workouts/${workoutId}/exercises/${exerciseId}/`, data),
+  reorderExercises: (workoutId: string, order: string[]) =>
+    api.post(`/workouts/${workoutId}/reorder/`, { order }),
 
   removeExerciseFromWorkout: (workoutId: string, exerciseId: string) =>
     api.delete(`/workouts/${workoutId}/exercises/${exerciseId}/`),
@@ -36,8 +36,11 @@ export const workoutsApi = {
   startSession: (workoutId: string, data: { performed_at: string; notes?: string }) =>
     api.post<WorkoutSession>(`/workouts/${workoutId}/start-session/`, data),
 
-  getSessions: () =>
-    api.get<PaginatedResponse<WorkoutSessionListItem>>('/sessions/'),
+  getSessions: (page = 1) =>
+    api.get<PaginatedResponse<WorkoutSessionListItem>>('/sessions/', { params: { page } }),
+
+  getPrevious: (id: string) =>
+    api.get<Record<string, PreviousSet>>(`/sessions/${id}/previous/`),
 
   getSession: (id: string) =>
     api.get<WorkoutSession>(`/sessions/${id}/`),

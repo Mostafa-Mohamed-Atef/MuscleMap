@@ -7,9 +7,8 @@ export interface User {
   first_name: string;
   last_name: string;
   date_of_birth: string | null;
-  height_cm: number | null;
-  weight_kg: number | null;
-  avatar: string | null;
+  height_cm: string | null;
+  weight_kg: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -34,15 +33,6 @@ export interface AuthResponse {
 }
 
 // ─── Muscle Types ───────────────────────────────────────────
-
-export interface MuscleGroup {
-  id: string;
-  name: string;
-  slug: string;
-  description: string;
-  display_order: number;
-  muscles: Muscle[];
-}
 
 export interface Muscle {
   id: string;
@@ -79,9 +69,10 @@ export interface ExerciseMuscle {
 export interface Exercise {
   id: string;
   name: string;
-  slug: string;
   description: string;
   video_url: string;
+  is_library: boolean;
+  is_archived: boolean;
   muscle_targets: ExerciseMuscle[];
   created_at: string;
 }
@@ -137,10 +128,10 @@ export interface ExerciseSet {
   id: string;
   set_number: number;
   reps: number | null;
-  weight_kg: number | null;
+  weight_kg: string | null; // decimals arrive as strings
   is_warmup: boolean;
   is_dropset: boolean;
-  rpe: number | null;
+  rpe: string | null;
   notes: string;
   completed: boolean;
 }
@@ -158,7 +149,7 @@ export interface SessionExercise {
 
 export interface WorkoutSession {
   id: string;
-  workout: string;
+  workout: string | null;
   workout_name: string | null;
   performed_at: string;
   duration_min: number | null;
@@ -170,13 +161,19 @@ export interface WorkoutSession {
 
 export interface WorkoutSessionListItem {
   id: string;
-  workout: string;
+  workout: string | null;
   workout_name: string | null;
   performed_at: string;
   duration_min: number | null;
   completed: boolean;
   exercise_count: number;
   created_at: string;
+}
+
+export interface PreviousSet {
+  reps: number;
+  weight_kg: number | string | null;
+  performed_at: string;
 }
 
 // ─── API Types ──────────────────────────────────────────────

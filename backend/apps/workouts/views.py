@@ -1,5 +1,5 @@
 from django.db import transaction
-from django.db.models import Count, Max
+from django.db.models import Count, F, Max
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated
@@ -210,6 +210,45 @@ class SessionDetailView(generics.RetrieveUpdateDestroyAPIView):
                 "exercises__sets",
             )
         )
+
+
+class SessionPreviousView(APIView):
+    """
+    GET /api/sessions/{id}/previous/ — What the user lifted last time.
+    Maps each exercise id to the heaviest working set of its latest earlier session.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk):
+        session = get_object_or_404(WorkoutSession, pk=pk, user=request.user)
+        sets = (
+            ExerciseSet.objects.filter(
+                session_exercise__session__user=request.user,
+                session_exercise__session__performed_at__lte=session.performed_at,
+                session_exercise__session__created_at__lt=session.created_at,
+                session_exercise__exercise__in=session.exercises.values("exercise"),
+                completed=True,
+                is_warmup=False,
+                reps__isnull=False,
+            )
+            .order_by(
+                "-session_exercise__session__performed_at",
+                "-session_exercise__session__created_at",
+                F("weight_kg").desc(nulls_last=True),
+                "-reps",
+            )
+            .values(
+                "reps",
+                "weight_kg",
+                exercise=F("session_exercise__exercise"),
+                performed_at=F("session_exercise__session__performed_at"),
+            )
+        )
+        previous = {}
+        for row in sets:
+            previous.setdefault(str(row.pop("exercise")), row)
+        return Response(previous)
 
 
 class SessionExerciseSetCreateView(generics.CreateAPIView):

@@ -91,3 +91,22 @@ def test_lists_use_a_fixed_number_of_queries(api, user, django_assert_max_num_qu
         Workout.objects.create(user=user, name=str(i))
     with django_assert_max_num_queries(3):
         api.get("/api/workouts/")
+
+
+def test_previous_shows_the_heaviest_working_set(api, workout, session):
+    sets = session["exercises"][0]["sets"]
+    for row, data in zip(
+        sets,
+        (
+            {"weight_kg": 100, "reps": 1, "completed": True, "is_warmup": True},
+            {"weight_kg": 60, "reps": 8, "completed": True},
+            {"weight_kg": 70, "reps": 5},  # never completed
+        ),
+    ):
+        api.patch(f"{sets_url(session)}{row['id']}/", data, format="json")
+    later = api.post(f"/api/workouts/{workout.id}/start-session/", {"performed_at": "2027-01-03"}).data
+
+    previous = api.get(f"/api/sessions/{later['id']}/previous/").data
+    row = previous[str(session["exercises"][0]["exercise"])]
+    assert (row["weight_kg"], row["reps"]) == (60, 8)
+    assert api.get(f"/api/sessions/{session['id']}/previous/").data == {}

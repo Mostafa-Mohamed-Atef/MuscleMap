@@ -1,116 +1,55 @@
 import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
+import { Calendar, Dumbbell, Plus } from 'lucide-react';
 import { workoutsApi } from '../api/workouts';
-import { Dumbbell, Plus, Calendar } from 'lucide-react';
+import { LoadMore } from '../components/ui/LoadMore';
+import { WorkoutForm } from '../components/workouts/WorkoutForm';
+import { usePages } from '../hooks/usePages';
 
 export function WorkoutsPage() {
-  const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [isCreating, setIsCreating] = useState(false);
-  const [newWorkoutName, setNewWorkoutName] = useState('');
-
-  const { data: workoutsData, isLoading } = useQuery({
-    queryKey: ['workouts'],
-    queryFn: () => workoutsApi.getWorkouts().then(r => r.data),
-  });
-
-  const createMutation = useMutation({
-    mutationFn: (name: string) => workoutsApi.createWorkout({ name }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['workouts'] });
-      setIsCreating(false);
-      setNewWorkoutName('');
-    },
-  });
-
-  const handleCreate = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (newWorkoutName.trim()) {
-      createMutation.mutate(newWorkoutName);
-    }
-  };
-
-  const workouts = workoutsData?.results ?? [];
+  const workouts = usePages(['workouts', 'pages'], workoutsApi.getWorkouts);
 
   return (
     <div className="page-container animate-fade-in">
-      <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+      <div className="page-header page-header-row">
         <div>
           <h1 className="page-title">Workouts</h1>
-          <p className="page-subtitle">Manage your workout templates</p>
+          <p className="page-subtitle">Your reusable workout plans</p>
         </div>
-        {!isCreating && (
-          <button className="btn btn-primary" onClick={() => setIsCreating(true)}>
-            <Plus size={18} />
-            New Workout
-          </button>
-        )}
+        <button className="btn btn-primary" onClick={() => setIsCreating(true)}>
+          <Plus size={18} /> New workout
+        </button>
       </div>
 
-      {isCreating && (
-        <form onSubmit={handleCreate} className="glass-card" style={{ padding: 'var(--space-6)', marginBottom: 'var(--space-6)' }}>
-          <h3 style={{ marginBottom: 'var(--space-4)' }}>Create New Workout</h3>
-          <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
-            <input
-              type="text"
-              className="input"
-              placeholder="e.g. Push Day, Full Body"
-              value={newWorkoutName}
-              onChange={(e) => setNewWorkoutName(e.target.value)}
-              autoFocus
-              required
-              style={{ flex: 1 }}
-            />
-            <button type="submit" className="btn btn-primary" disabled={createMutation.isPending}>
-              {createMutation.isPending ? 'Creating...' : 'Create'}
-            </button>
-            <button type="button" className="btn btn-ghost" onClick={() => setIsCreating(false)}>
-              Cancel
-            </button>
-          </div>
-        </form>
-      )}
-
-      {isLoading ? (
-        <div style={{ display: 'grid', gap: 'var(--space-4)' }}>
-          {[1, 2, 3].map(i => <div key={i} className="skeleton" style={{ height: 100 }} />)}
-        </div>
-      ) : workouts.length === 0 ? (
-        <div className="glass-card" style={{ padding: 'var(--space-12)', textAlign: 'center' }}>
-          <Dumbbell size={48} style={{ color: 'var(--text-muted)', marginBottom: 'var(--space-4)' }} />
-          <h3 style={{ fontSize: 'var(--text-xl)', marginBottom: 'var(--space-2)' }}>No workouts yet</h3>
-          <p style={{ color: 'var(--text-muted)', marginBottom: 'var(--space-6)' }}>
-            Create your first workout template to get started.
-          </p>
-          <button className="btn btn-primary" onClick={() => setIsCreating(true)}>
-            <Plus size={18} />
-            Create Workout
-          </button>
-        </div>
+      {workouts.isLoading ? (
+        <div className="stack">{[1, 2, 3].map((i) => <div key={i} className="skeleton skeleton-row" />)}</div>
+      ) : workouts.isError ? (
+        <p className="empty-state glass-card">Could not load workouts. Refresh the page to try again.</p>
+      ) : workouts.items.length === 0 ? (
+        <p className="empty-state glass-card">No workouts yet. Create one, then add exercises to it.</p>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 'var(--space-6)' }}>
-          {workouts.map(workout => (
-            <Link key={workout.id} to={`/workouts/${workout.id}`} className="glass-card glass-card-hover" style={{ padding: 'var(--space-6)', display: 'block' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 'var(--space-3)' }}>
-                <h3 style={{ fontSize: 'var(--text-lg)', fontWeight: 600 }}>{workout.name}</h3>
-                <span className={`badge badge-${workout.status === 'active' ? 'success' : 'secondary'}`}>
-                  {workout.status}
-                </span>
+        <div className="card-grid">
+          {workouts.items.map((workout) => (
+            <Link key={workout.id} to={`/workouts/${workout.id}`} className="glass-card glass-card-hover workout-card">
+              <div className="workout-card-header">
+                <h2 className="card-title" dir="auto">{workout.name}</h2>
+                <span className={`badge badge-${workout.status === 'active' ? 'success' : 'secondary'}`}>{workout.status}</span>
               </div>
-              <p style={{ color: 'var(--text-muted)', fontSize: 'var(--text-sm)', marginBottom: 'var(--space-4)', minHeight: '2.5rem' }}>
-                {workout.description || 'No description provided.'}
-              </p>
-              <div style={{ display: 'flex', gap: 'var(--space-4)', color: 'var(--text-secondary)', fontSize: 'var(--text-sm)' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-1)' }}>
-                  <Dumbbell size={14} /> {workout.exercise_count} Exercises
-                </span>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-1)' }}>
-                  <Calendar size={14} /> {workout.session_count} Sessions
-                </span>
+              {workout.description && <p className="card-text" dir="auto">{workout.description}</p>}
+              <div className="workout-card-meta">
+                <span><Dumbbell size={12} /> {workout.exercise_count} exercises</span>
+                <span><Calendar size={12} /> {workout.session_count} sessions</span>
               </div>
             </Link>
           ))}
         </div>
+      )}
+      <LoadMore {...workouts} />
+
+      {isCreating && (
+        <WorkoutForm onSaved={(workout) => navigate(`/workouts/${workout.id}`)} onClose={() => setIsCreating(false)} />
       )}
     </div>
   );

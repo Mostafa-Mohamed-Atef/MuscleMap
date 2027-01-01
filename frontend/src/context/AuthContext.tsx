@@ -1,4 +1,5 @@
-import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import type { User } from '../types';
 import { authApi } from '../api/auth';
 
@@ -9,27 +10,22 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<void>;
   register: (data: { email: string; username: string; password: string; password_confirm: string }) => Promise<void>;
   logout: () => Promise<void>;
-  refreshUser: () => Promise<void>;
+  setUser: (user: User) => void;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const refreshUser = useCallback(async () => {
-    try {
-      const response = await authApi.getProfile();
-      setUser(response.data);
-    } catch {
-      setUser(null);
-    }
-  }, []);
-
   useEffect(() => {
-    refreshUser().finally(() => setIsLoading(false));
-  }, [refreshUser]);
+    authApi.getProfile()
+      .then((response) => setUser(response.data))
+      .catch(() => setUser(null))
+      .finally(() => setIsLoading(false));
+  }, []);
 
   const login = async (email: string, password: string) => {
     const response = await authApi.login({ email, password });
@@ -47,6 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Proceed even if the logout endpoint fails
     }
+    queryClient.clear(); // never show this user's data to the next one
     setUser(null);
   };
 
@@ -59,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         login,
         register,
         logout,
-        refreshUser,
+        setUser,
       }}
     >
       {children}

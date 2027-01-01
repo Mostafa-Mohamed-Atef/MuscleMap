@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useAuth } from '../context/AuthContext';
+import { isAxiosError } from 'axios';
+import { errorMessage } from '../lib/errors';
 import { Zap } from 'lucide-react';
 import './Auth.css';
 
@@ -32,13 +34,11 @@ export function RegisterPage() {
       await register(formData);
       navigate('/');
     } catch (err: unknown) {
-      const axiosErr = err as { response?: { data?: Record<string, string[]> & { detail?: string } } };
-      if (axiosErr.response?.data?.detail) {
-        setGeneralError(axiosErr.response.data.detail);
-      } else if (axiosErr.response?.data) {
-        setErrors(axiosErr.response.data as Record<string, string[]>);
+      // 400 carries one message list per field; anything else is a general error
+      if (isAxiosError(err) && err.response?.status === 400 && !err.response.data.detail) {
+        setErrors(err.response.data);
       } else {
-        setGeneralError('Registration failed. Please try again.');
+        setGeneralError(errorMessage(err));
       }
     } finally {
       setIsSubmitting(false);
@@ -55,7 +55,7 @@ export function RegisterPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="auth-form">
-          {generalError && <div className="auth-error">{generalError}</div>}
+          {generalError && <div className="auth-error" role="alert">{generalError}</div>}
 
           <div className="input-group">
             <label className="input-label" htmlFor="reg-email">Email</label>

@@ -1,47 +1,72 @@
+import { useState, type FormEvent } from 'react';
+import { useMutation } from '@tanstack/react-query';
+import toast from 'react-hot-toast';
+import { authApi } from '../api/auth';
 import { useAuth } from '../context/AuthContext';
-import { User, Mail } from 'lucide-react';
+import { errorMessage } from '../lib/errors';
+
+const FIELDS = [
+  { name: 'username', label: 'Username', type: 'text', required: true },
+  { name: 'first_name', label: 'First name', type: 'text' },
+  { name: 'last_name', label: 'Last name', type: 'text' },
+  { name: 'date_of_birth', label: 'Date of birth', type: 'date' },
+  { name: 'height_cm', label: 'Height (cm)', type: 'number' },
+  { name: 'weight_kg', label: 'Weight (kg)', type: 'number' },
+] as const;
+
+type FieldName = (typeof FIELDS)[number]['name'];
 
 export function ProfilePage() {
-  const { user } = useAuth();
+  const { user, setUser } = useAuth();
+  const [form, setForm] = useState(
+    () => Object.fromEntries(FIELDS.map((f) => [f.name, user?.[f.name] ?? ''])) as Record<FieldName, string>,
+  );
+
+  const save = useMutation({
+    mutationFn: () =>
+      authApi.updateProfile({
+        ...form,
+        date_of_birth: form.date_of_birth || null,
+        height_cm: form.height_cm || null,
+        weight_kg: form.weight_kg || null,
+      }),
+    meta: { showsOwnError: true },
+    onSuccess: (response) => {
+      setUser(response.data);
+      toast.success('Profile saved');
+    },
+  });
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    save.mutate();
+  };
 
   return (
     <div className="page-container animate-fade-in">
       <div className="page-header">
         <h1 className="page-title">Profile</h1>
-        <p className="page-subtitle">Manage your account settings</p>
+        <p className="page-subtitle">{user?.email}</p>
       </div>
-
-      <div className="glass-card" style={{ padding: 'var(--space-8)', maxWidth: 600 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-6)', marginBottom: 'var(--space-8)' }}>
-          <div style={{ width: 80, height: 80, borderRadius: 'var(--radius-full)', background: 'var(--accent-gradient)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 'var(--text-3xl)', fontWeight: 700, color: 'white' }}>
-            {user?.first_name?.[0] || user?.email?.[0]?.toUpperCase() || '?'}
-          </div>
-          <div>
-            <h2 style={{ fontSize: 'var(--text-2xl)', fontWeight: 700 }}>{user?.first_name || user?.username} {user?.last_name}</h2>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', color: 'var(--text-secondary)' }}>
-              <Mail size={16} />
-              {user?.email}
-            </div>
-          </div>
-        </div>
-
-        <div style={{ display: 'grid', gap: 'var(--space-4)' }}>
-          <div className="input-group">
-            <label className="input-label">Username</label>
-            <input type="text" className="input" value={user?.username || ''} disabled />
-          </div>
-          <div style={{ display: 'flex', gap: 'var(--space-4)' }}>
-            <div className="input-group" style={{ flex: 1 }}>
-              <label className="input-label">Height (cm)</label>
-              <input type="number" className="input" value={user?.height_cm || ''} disabled placeholder="Not set" />
-            </div>
-            <div className="input-group" style={{ flex: 1 }}>
-              <label className="input-label">Weight (kg)</label>
-              <input type="number" className="input" value={user?.weight_kg || ''} disabled placeholder="Not set" />
-            </div>
-          </div>
-        </div>
-      </div>
+      <form onSubmit={handleSubmit} className="glass-card section-card profile-form">
+        {FIELDS.map((field) => (
+          <label key={field.name} className="input-group">
+            <span className="input-label">{field.label}</span>
+            <input
+              className="input"
+              type={field.type}
+              required={'required' in field}
+              {...(field.type === 'number' && { min: 1, max: 999, step: 0.1 })}
+              value={form[field.name]}
+              onChange={(e) => setForm({ ...form, [field.name]: e.target.value })}
+            />
+          </label>
+        ))}
+        {save.isError && <p className="error-text" role="alert">{errorMessage(save.error)}</p>}
+        <button type="submit" className="btn btn-primary" disabled={save.isPending}>
+          {save.isPending ? 'Saving...' : 'Save changes'}
+        </button>
+      </form>
     </div>
   );
 }

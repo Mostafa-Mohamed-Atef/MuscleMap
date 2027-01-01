@@ -33,6 +33,7 @@ urlpatterns = [
     # Sessions
     path("sessions/", views.SessionListView.as_view(), name="session-list"),
     path("sessions/<uuid:pk>/", views.SessionDetailView.as_view(), name="session-detail"),
+    path("sessions/<uuid:pk>/previous/", views.SessionPreviousView.as_view(), name="session-previous"),
     # Sets within a session exercise
     path(
         "sessions/<uuid:session_id>/exercises/<uuid:exercise_id>/sets/",

@@ -1,11 +1,12 @@
 import { useState, useMemo, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Model from 'react-body-highlighter';
-import type { IMuscleStats } from 'react-body-highlighter';
+import type { IExerciseData, IMuscleStats, Muscle } from 'react-body-highlighter';
 import { musclesApi } from '../../api/muscles';
 import type { MuscleMapEntry, Exercise } from '../../types';
 import { RotateCcw, Search, ExternalLink, Plus, ChevronRight } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { Link } from 'react-router';
+import { motion } from 'framer-motion';
 import './Dashboard.css';
 
 /*
@@ -21,7 +22,6 @@ interface BodyMapProps {
 
 export function BodyMap({ onMuscleSelect, selectedMuscle }: BodyMapProps) {
   const [view, setView] = useState<'front' | 'back'>('front');
-  const [hoveredMuscle, setHoveredMuscle] = useState<string | null>(null);
 
   const { data: muscleMap = [] } = useQuery({
     queryKey: ['muscle-map'],
@@ -36,29 +36,9 @@ export function BodyMap({ onMuscleSelect, selectedMuscle }: BodyMapProps) {
     return map;
   }, [muscleMap]);
 
-  // Build the data array for react-body-highlighter.
-  // Selected muscle gets highlighted, hovered gets a different intensity.
-  const highlightData = useMemo(() => {
-    const data: { name: string; muscles: string[]; frequency?: number }[] = [];
-
-    if (selectedMuscle) {
-      data.push({
-        name: 'selected',
-        muscles: [selectedMuscle.svg_id],
-        frequency: 2,
-      });
-    }
-
-    if (hoveredMuscle && hoveredMuscle !== selectedMuscle?.svg_id) {
-      data.push({
-        name: 'hovered',
-        muscles: [hoveredMuscle],
-        frequency: 1,
-      });
-    }
-
-    return data;
-  }, [selectedMuscle, hoveredMuscle]);
+  const highlightData: IExerciseData[] = selectedMuscle
+    ? [{ name: 'selected', muscles: [selectedMuscle.svg_id as Muscle], frequency: 1 }]
+    : [];
 
   const handleMuscleClick = useCallback(
     (stats: IMuscleStats) => {
@@ -70,10 +50,6 @@ export function BodyMap({ onMuscleSelect, selectedMuscle }: BodyMapProps) {
     },
     [muscleIndex, onMuscleSelect, selectedMuscle],
   );
-
-  const getMuscleLabel = (svgId: string) => {
-    return muscleIndex.get(svgId)?.name || svgId;
-  };
 
   return (
     <div className="body-map-container">
@@ -107,29 +83,11 @@ export function BodyMap({ onMuscleSelect, selectedMuscle }: BodyMapProps) {
           type={view === 'front' ? 'anterior' : 'posterior'}
           onClick={handleMuscleClick}
           bodyColor="hsla(225, 20%, 22%, 0.9)"
-          highlightedColors={[
-            'hsla(245, 80%, 65%, 0.45)',   // frequency 1: hover
-            'hsla(245, 80%, 65%, 0.85)',   // frequency 2: selected
-          ]}
+          highlightedColors={['hsla(245, 80%, 65%, 0.85)']}
           style={{ width: '100%', maxWidth: '350px', margin: '0 auto' }}
           svgStyle={{ width: '100%', height: 'auto' }}
         />
 
-        {/* Hover tooltip */}
-        <AnimatePresence>
-          {hoveredMuscle && muscleIndex.has(hoveredMuscle) && (
-            <motion.div
-              className="muscle-tooltip"
-              initial={{ opacity: 0, y: 5 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 5 }}
-              transition={{ duration: 0.15 }}
-            >
-              <span className="tooltip-name">{getMuscleLabel(hoveredMuscle)}</span>
-              <span className="tooltip-group">{muscleIndex.get(hoveredMuscle)?.muscle_group.name}</span>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
 
       <p className="body-map-hint">
@@ -149,8 +107,8 @@ interface MuscleDetailPanelProps {
 
 export function MuscleDetailPanel({ muscle, onClose }: MuscleDetailPanelProps) {
   const { data: exercises = [], isLoading } = useQuery({
-    queryKey: ['muscle-exercises', muscle.slug],
-    queryFn: () => musclesApi.getMuscleExercises(muscle.slug).then((r) => r.data.results),
+    queryKey: ['exercises', 'panel', muscle.slug],
+    queryFn: () => musclesApi.getExercises({ muscle: muscle.slug }).then((r) => r.data.results),
   });
 
   return (
@@ -217,14 +175,14 @@ export function MuscleDetailPanel({ muscle, onClose }: MuscleDetailPanelProps) {
       </div>
 
       <div className="panel-actions">
-        <a href="/exercises" className="btn btn-primary btn-sm">
+        <Link to={`/exercises?muscle=${muscle.slug}&new=1`} className="btn btn-primary btn-sm">
           <Plus size={16} />
           Create Exercise
-        </a>
-        <a href="/workouts" className="btn btn-secondary btn-sm">
+        </Link>
+        <Link to="/workouts" className="btn btn-secondary btn-sm">
           <ChevronRight size={16} />
           View Workouts
-        </a>
+        </Link>
       </div>
     </motion.div>
   );

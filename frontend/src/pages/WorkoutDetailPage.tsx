@@ -1,156 +1,140 @@
 import { useState } from 'react';
-import { useParams, useNavigate } from 'react-router';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useParams } from 'react-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowDown, ArrowLeft, ArrowUp, Pencil, Play, Plus, Trash2, X } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { workoutsApi } from '../api/workouts';
-import { musclesApi } from '../api/muscles';
-import { Play, Plus, Trash2, Settings, ArrowLeft } from 'lucide-react';
-import { Link } from 'react-router';
+import { ExercisePicker } from '../components/exercises/ExercisePicker';
+import { MuscleBadges } from '../components/exercises/MuscleBadges';
+import { ConfirmDialog } from '../components/ui/Modal';
+import { WorkoutForm } from '../components/workouts/WorkoutForm';
+import { todayISO } from '../lib/dates';
+
+type Dialog = 'edit' | 'add' | 'delete' | null;
 
 export function WorkoutDetailPage() {
-  const { id } = useParams<{ id: string }>();
+  const { id = '' } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [isAddingExercise, setIsAddingExercise] = useState(false);
-  const [selectedMuscle, setSelectedMuscle] = useState('');
-  const [selectedExercise, setSelectedExercise] = useState('');
+  const [dialog, setDialog] = useState<Dialog>(null);
 
   const { data: workout, isLoading } = useQuery({
     queryKey: ['workout', id],
-    queryFn: () => workoutsApi.getWorkout(id!).then(r => r.data),
-    enabled: !!id,
+    queryFn: () => workoutsApi.getWorkout(id).then((r) => r.data),
   });
 
-  const { data: musclesData } = useQuery({
-    queryKey: ['muscles'],
-    queryFn: () => musclesApi.getMuscles().then(r => r.data),
-  });
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ['workouts'] });
+    return queryClient.invalidateQueries({ queryKey: ['workout', id] });
+  };
 
-  const { data: exercisesData } = useQuery({
-    queryKey: ['muscle-exercises', selectedMuscle],
-    queryFn: () => musclesApi.getMuscleExercises(selectedMuscle).then(r => r.data.results),
-    enabled: !!selectedMuscle,
-  });
-
-  const addExerciseMutation = useMutation({
-    mutationFn: (exerciseId: string) => workoutsApi.addExerciseToWorkout(id!, { exercise: exerciseId }),
+  const addExercise = useMutation({
+    mutationFn: (exercise: string) => workoutsApi.addExerciseToWorkout(id, { exercise }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['workout', id] });
-      setIsAddingExercise(false);
-      setSelectedExercise('');
+      toast.success('Exercise added');
+      return refresh();
+    },
+  });
+  const removeExercise = useMutation({
+    mutationFn: (slotId: string) => workoutsApi.removeExerciseFromWorkout(id, slotId),
+    onSuccess: refresh,
+  });
+  const reorder = useMutation({
+    mutationFn: (order: string[]) => workoutsApi.reorderExercises(id, order),
+    onSuccess: refresh,
+  });
+  const startSession = useMutation({
+    mutationFn: () => workoutsApi.startSession(id, { performed_at: todayISO() }),
+    onSuccess: ({ data }) => {
+      queryClient.invalidateQueries({ queryKey: ['sessions'] });
+      refresh();
+      navigate(`/sessions/${data.id}`);
+    },
+  });
+  const deleteWorkout = useMutation({
+    mutationFn: () => workoutsApi.deleteWorkout(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['workouts'] });
+      queryClient.invalidateQueries({ queryKey: ['sessions'] });
+      navigate('/workouts');
     },
   });
 
-  const startSessionMutation = useMutation({
-    mutationFn: () => workoutsApi.startSession(id!, { performed_at: new Date().toISOString().split('T')[0] }),
-    onSuccess: (response) => {
-      navigate(`/sessions/${response.data.id}`);
-    },
-  });
+  if (isLoading) return <div className="page-container"><div className="skeleton skeleton-page" /></div>;
+  if (!workout) return <div className="page-container"><p className="empty-state glass-card">Workout not found.</p></div>;
 
-  const removeExerciseMutation = useMutation({
-    mutationFn: (exerciseId: string) => workoutsApi.removeExerciseFromWorkout(id!, exerciseId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['workout', id] });
-    }
-  });
-
-  if (isLoading) return <div className="page-container"><div className="skeleton" style={{ height: 400 }} /></div>;
-  if (!workout) return <div className="page-container">Workout not found</div>;
+  const move = (index: number, step: number) => {
+    const order = workout.exercises.map((slot) => slot.id);
+    [order[index], order[index + step]] = [order[index + step], order[index]];
+    reorder.mutate(order);
+  };
 
   return (
     <div className="page-container animate-fade-in">
-      <Link to="/workouts" style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-2)', marginBottom: 'var(--space-4)', color: 'var(--text-secondary)' }}>
-        <ArrowLeft size={16} /> Back to Workouts
-      </Link>
+      <Link to="/workouts" className="back-link"><ArrowLeft size={16} /> Back to workouts</Link>
 
-      <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+      <div className="page-header page-header-row">
         <div>
-          <h1 className="page-title">{workout.name}</h1>
-          <p className="page-subtitle">{workout.description || 'No description'}</p>
+          <h1 className="page-title" dir="auto">{workout.name}</h1>
+          {workout.description && <p className="page-subtitle" dir="auto">{workout.description}</p>}
         </div>
-        <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
-          <button className="btn btn-secondary">
-            <Settings size={18} />
-            Edit Info
-          </button>
-          <button 
-            className="btn btn-primary" 
-            onClick={() => startSessionMutation.mutate()}
-            disabled={startSessionMutation.isPending || workout.exercises.length === 0}
+        <div className="row">
+          <button className="btn btn-ghost btn-icon" onClick={() => setDialog('delete')} aria-label="Delete workout"><Trash2 size={18} /></button>
+          <button className="btn btn-secondary" onClick={() => setDialog('edit')}><Pencil size={16} /> Edit</button>
+          <button
+            className="btn btn-primary"
+            onClick={() => startSession.mutate()}
+            disabled={startSession.isPending || workout.exercises.length === 0}
           >
-            <Play size={18} />
-            {startSessionMutation.isPending ? 'Starting...' : 'Start Session'}
+            <Play size={18} /> {startSession.isPending ? 'Starting...' : 'Start session'}
           </button>
         </div>
       </div>
 
-      <div className="glass-card" style={{ padding: 'var(--space-6)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-6)' }}>
-          <h2 style={{ fontSize: 'var(--text-xl)' }}>Exercises</h2>
-          <button className="btn btn-secondary btn-sm" onClick={() => setIsAddingExercise(!isAddingExercise)}>
-            <Plus size={16} /> Add Exercise
-          </button>
+      <section className="glass-card section-card">
+        <div className="row-between">
+          <h2 className="section-title">Exercises</h2>
+          <button className="btn btn-secondary btn-sm" onClick={() => setDialog('add')}><Plus size={16} /> Add exercise</button>
         </div>
-
-        {isAddingExercise && (
-          <div style={{ padding: 'var(--space-4)', background: 'var(--bg-tertiary)', borderRadius: 'var(--radius-md)', marginBottom: 'var(--space-6)' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 'var(--space-4)', alignItems: 'end' }}>
-              <div className="input-group">
-                <label className="input-label">Filter by Muscle</label>
-                <select className="input" value={selectedMuscle} onChange={(e) => setSelectedMuscle(e.target.value)}>
-                  <option value="">All Muscles</option>
-                  {musclesData?.map(m => (
-                    <option key={m.id} value={m.slug}>{m.name}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="input-group">
-                <label className="input-label">Select Exercise</label>
-                <select className="input" value={selectedExercise} onChange={(e) => setSelectedExercise(e.target.value)} disabled={!selectedMuscle && (!exercisesData || exercisesData.length === 0)}>
-                  <option value="">Choose an exercise...</option>
-                  {exercisesData?.map(e => (
-                    <option key={e.id} value={e.id}>{e.name}</option>
-                  ))}
-                </select>
-              </div>
-              <button 
-                className="btn btn-primary" 
-                disabled={!selectedExercise || addExerciseMutation.isPending}
-                onClick={() => addExerciseMutation.mutate(selectedExercise)}
-              >
-                Add
-              </button>
-            </div>
-          </div>
-        )}
-
         {workout.exercises.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: 'var(--space-8) 0', color: 'var(--text-muted)' }}>
-            No exercises added yet.
-          </div>
+          <p className="empty-state">Add at least one exercise to start a session.</p>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-            {workout.exercises.map((ex, index) => (
-              <div key={ex.id} className="glass-card-hover" style={{ display: 'flex', alignItems: 'center', padding: 'var(--space-4)', background: 'var(--bg-tertiary)', borderRadius: 'var(--radius-md)' }}>
-                <div style={{ width: 30, color: 'var(--text-muted)', fontWeight: 600 }}>
-                  {index + 1}
-                </div>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: 600, fontSize: 'var(--text-lg)' }}>{ex.exercise_detail.name}</div>
-                  <div style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)' }}>
-                    {ex.notes || 'No notes'}
+          <ol className="slot-list">
+            {workout.exercises.map((slot, index) => {
+              const { name } = slot.exercise_detail;
+              return (
+                <li key={slot.id} className="slot">
+                  <span className="slot-number">{index + 1}</span>
+                  <div className="slot-body">
+                    <span className="card-title" dir="auto">{name}</span>
+                    <MuscleBadges targets={slot.exercise_detail.muscle_targets} />
                   </div>
-                </div>
-                <div>
-                  <button className="btn btn-ghost btn-sm" onClick={() => removeExerciseMutation.mutate(ex.id)} style={{ color: 'var(--error)' }}>
-                    <Trash2 size={16} />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
+                  <div className="row">
+                    <button className="btn btn-ghost btn-icon" onClick={() => move(index, -1)} disabled={index === 0 || reorder.isPending} aria-label={`Move ${name} up`}><ArrowUp size={16} /></button>
+                    <button className="btn btn-ghost btn-icon" onClick={() => move(index, 1)} disabled={index === workout.exercises.length - 1 || reorder.isPending} aria-label={`Move ${name} down`}><ArrowDown size={16} /></button>
+                    <button className="btn btn-ghost btn-icon" onClick={() => removeExercise.mutate(slot.id)} aria-label={`Remove ${name}`}><X size={16} /></button>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
         )}
-      </div>
+      </section>
+
+      {dialog === 'add' && (
+        <ExercisePicker isPending={addExercise.isPending} onPick={(exercise) => addExercise.mutate(exercise)} onClose={() => setDialog(null)} />
+      )}
+      {dialog === 'edit' && <WorkoutForm workout={workout} onSaved={() => setDialog(null)} onClose={() => setDialog(null)} />}
+      {dialog === 'delete' && (
+        <ConfirmDialog
+          title="Delete this workout?"
+          message="Your past sessions are kept."
+          confirmLabel="Delete"
+          isPending={deleteWorkout.isPending}
+          onConfirm={() => deleteWorkout.mutate()}
+          onClose={() => setDialog(null)}
+        />
+      )}
     </div>
   );
 }

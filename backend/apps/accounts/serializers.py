@@ -52,7 +52,7 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             "id", "email", "username", "first_name", "last_name",
-            "date_of_birth", "height_cm", "weight_kg", "avatar",
+            "date_of_birth", "height_cm", "weight_kg",
             "created_at", "updated_at",
         ]
         read_only_fields = ["id", "email", "created_at", "updated_at"]

@@ -8,9 +8,9 @@ Built with Django REST Framework, PostgreSQL, React and TypeScript.
 
 - **Training heatmap:** front and back body map for the last 7 or 28 days, with the muscles you missed
 - **Progress:** estimated one-rep max and volume charts per exercise, new records, week streak
-- **Workout logging:** warm-up sets, "last time: 60 kg × 8" hints, edits saved as you type
+- **Workout logging:** warm-up sets, "last time: 60 kg × 8" hints, values saved automatically
 - **Exercise library:** 41 built-in exercises, plus your own in any language
-- **Lasting history:** deleting an exercise or workout never changes past sessions
+- **Lasting history:** past sessions keep their sets when you delete an exercise or workout
 
 ## Quick start
 

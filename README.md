@@ -103,6 +103,7 @@ To run it on a real server, copy `.env.example` to `.env`, set every value, and 
 
 - No password reset or email confirmation
 - Weights are in kilograms only
+- Hip abductors appear only in the muscle list, because the drawing has no region for them
 - The login limit is counted in one server process; running several needs a shared cache
 
 ## License

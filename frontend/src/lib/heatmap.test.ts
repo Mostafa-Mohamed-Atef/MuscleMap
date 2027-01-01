@@ -27,3 +27,10 @@ it('treats the soleus regions as calves', () => {
   expect(muscleAt(stats, 'left-soleus')?.slug).toBe('calves');
   expect(muscleAt(stats, 'head')).toBeUndefined();
 });
+
+it('shows the inner thigh as adductors, on both sides of the body', () => {
+  const thighs = [stat('abductors', 'abductors', 4), stat('adductors', 'adductor', 1)];
+  expect(muscleAt(thighs, 'abductors')?.slug).toBe('adductors');
+  expect(muscleAt(thighs, 'adductor')?.slug).toBe('adductors');
+  expect(heatmapData(thighs).find((e) => e.name === 'abductors')?.muscles).toEqual([]);
+});

@@ -15,9 +15,17 @@ export const HEATMAP_COLORS = [
   ...[0, 1, 2, 3, 4].map((level) => `var(--level-${level}-selected)`),
 ];
 
-/** The drawing splits the calves into three regions. */
+// Most muscles match one region of the drawing. These do not:
+const SPECIAL_REGIONS: Record<string, Muscle[]> = {
+  calves: ['calves', 'left-soleus', 'right-soleus'],
+  // The library names the front inner thigh "abductors", but adductors are there
+  adductor: ['adductor', 'abductors'],
+  // The drawing has no outer hip, so abductors appear only in the muscle list
+  abductors: [],
+};
+
 function regionsOf(svgId: string): Muscle[] {
-  return (svgId === 'calves' ? ['calves', 'left-soleus', 'right-soleus'] : [svgId]) as Muscle[];
+  return SPECIAL_REGIONS[svgId] ?? [svgId as Muscle];
 }
 
 export function heatmapData(stats: MuscleStat[], selectedSlug?: string): IExerciseData[] {

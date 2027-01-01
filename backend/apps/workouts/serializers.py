@@ -2,9 +2,13 @@ from rest_framework import serializers
 
 from apps.muscles.models import Exercise
 from apps.muscles.serializers import ExerciseSerializer
+
 from .models import (
-    Workout, WorkoutExercise, WorkoutSession,
-    SessionExercise, ExerciseSet,
+    ExerciseSet,
+    SessionExercise,
+    Workout,
+    WorkoutExercise,
+    WorkoutSession,
 )
 
 

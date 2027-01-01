@@ -10,7 +10,11 @@ from django.utils import timezone
 
 from apps.muscles.models import Exercise
 from apps.workouts.models import (
-    ExerciseSet, SessionExercise, Workout, WorkoutExercise, WorkoutSession,
+    ExerciseSet,
+    SessionExercise,
+    Workout,
+    WorkoutExercise,
+    WorkoutSession,
 )
 
 # Public sample account. Never enable this command on a real deployment.

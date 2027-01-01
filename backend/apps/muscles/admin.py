@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import MuscleGroup, Muscle, Exercise, ExerciseMuscle
+from .models import Exercise, ExerciseMuscle, Muscle, MuscleGroup
 
 
 class MuscleInline(admin.TabularInline):

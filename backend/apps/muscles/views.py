@@ -4,12 +4,12 @@ from django_filters.rest_framework import BooleanFilter, CharFilter, DjangoFilte
 from rest_framework import generics
 from rest_framework.permissions import SAFE_METHODS, AllowAny, IsAuthenticated
 
-from .models import MuscleGroup, Muscle, Exercise
+from .models import Exercise, Muscle, MuscleGroup
 from .serializers import (
+    ExerciseCreateSerializer,
+    ExerciseSerializer,
     MuscleGroupSerializer,
     MuscleSerializer,
-    ExerciseSerializer,
-    ExerciseCreateSerializer,
 )
 
 
@@ -68,6 +68,7 @@ class ExerciseListCreateView(generics.ListCreateAPIView):
     """
 
     permission_classes = [IsAuthenticated]
+    queryset = Exercise.objects.none()  # for the API docs; see get_queryset
     filterset_class = ExerciseFilter
     search_fields = ["name", "description"]
     ordering_fields = ["name", "created_at"]

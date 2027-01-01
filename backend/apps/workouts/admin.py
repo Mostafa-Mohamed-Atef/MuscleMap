@@ -1,8 +1,11 @@
 from django.contrib import admin
 
 from .models import (
-    Workout, WorkoutExercise, WorkoutSession,
-    SessionExercise, ExerciseSet,
+    ExerciseSet,
+    SessionExercise,
+    Workout,
+    WorkoutExercise,
+    WorkoutSession,
 )
 
 

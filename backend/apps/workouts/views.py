@@ -1,26 +1,46 @@
 from django.db import transaction
 from django.db.models import Count, F, Max
 from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from common.permissions import IsOwner
+
 from .models import (
-    Workout, WorkoutExercise, WorkoutSession,
-    SessionExercise, ExerciseSet,
+    ExerciseSet,
+    SessionExercise,
+    Workout,
+    WorkoutExercise,
+    WorkoutSession,
 )
 from .serializers import (
-    WorkoutSerializer, WorkoutListSerializer,
-    WorkoutExerciseSerializer,
-    WorkoutSessionSerializer, WorkoutSessionListSerializer,
     ExerciseSetSerializer,
-    ReorderSerializer, StartSessionSerializer,
+    ReorderSerializer,
+    StartSessionSerializer,
+    WorkoutExerciseSerializer,
+    WorkoutListSerializer,
+    WorkoutSerializer,
+    WorkoutSessionListSerializer,
+    WorkoutSessionSerializer,
 )
 
-
 DEFAULT_SETS = 3
+
+# For the API docs: exercise id -> heaviest set of the last session
+PREVIOUS_SETS_SCHEMA = {
+    "type": "object",
+    "additionalProperties": {
+        "type": "object",
+        "properties": {
+            "reps": {"type": "integer"},
+            "weight_kg": {"type": "number", "nullable": True},
+            "performed_at": {"type": "string", "format": "date"},
+        },
+    },
+}
 
 
 # ─── Workout Template Views ─────────────────────────────────
@@ -32,6 +52,7 @@ class WorkoutListCreateView(generics.ListCreateAPIView):
     """
 
     permission_classes = [IsAuthenticated]
+    queryset = Workout.objects.none()  # for the API docs; see get_queryset
 
     def get_serializer_class(self):
         if self.request.method == "POST":
@@ -92,6 +113,7 @@ class WorkoutReorderView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(request=ReorderSerializer, responses=ReorderSerializer)
     @transaction.atomic
     def post(self, request, workout_id):
         workout = get_object_or_404(
@@ -141,6 +163,7 @@ class StartSessionView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(request=StartSessionSerializer, responses={201: WorkoutSessionSerializer})
     @transaction.atomic
     def post(self, request, workout_id):
         serializer = StartSessionSerializer(data=request.data)
@@ -179,6 +202,7 @@ class SessionListView(generics.ListAPIView):
 
     serializer_class = WorkoutSessionListSerializer
     permission_classes = [IsAuthenticated]
+    queryset = WorkoutSession.objects.none()  # for the API docs; see get_queryset
 
     def get_queryset(self):
         return (
@@ -220,6 +244,7 @@ class SessionPreviousView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(responses={(200, "application/json"): PREVIOUS_SETS_SCHEMA})
     def get(self, request, pk):
         session = get_object_or_404(WorkoutSession, pk=pk, user=request.user)
         sets = (

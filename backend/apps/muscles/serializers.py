@@ -1,7 +1,7 @@
 from django.db import transaction
 from rest_framework import serializers
 
-from .models import MuscleGroup, Muscle, Exercise, ExerciseMuscle
+from .models import Exercise, ExerciseMuscle, Muscle, MuscleGroup
 
 
 class MuscleSerializer(serializers.ModelSerializer):

@@ -1,18 +1,26 @@
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
 from django.middleware.csrf import get_token
-from rest_framework import generics, status
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import generics, serializers, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
-from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from .authentication import enforce_csrf
-from .serializers import RegisterSerializer, LoginSerializer, UserSerializer
+from .serializers import LoginSerializer, RegisterSerializer, UserSerializer
 
 User = get_user_model()
+
+# Response shapes for the API docs
+MESSAGE = inline_serializer("Message", {"message": serializers.CharField()})
+SIGNED_IN = inline_serializer(
+    "SignedIn", {"message": serializers.CharField(), "user": UserSerializer()}
+)
+CSRF_TOKEN = inline_serializer("CSRFToken", {"csrfToken": serializers.CharField()})
 
 
 def _set_auth_cookies(response, access_token, refresh_token):
@@ -74,6 +82,7 @@ class RegisterView(PublicAuthMixin, generics.CreateAPIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "register"
 
+    @extend_schema(responses={201: SIGNED_IN})
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -96,6 +105,7 @@ class LoginView(PublicAuthMixin, APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "login"
 
+    @extend_schema(request=LoginSerializer, responses=SIGNED_IN)
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -128,6 +138,7 @@ class LoginView(PublicAuthMixin, APIView):
 class LogoutView(PublicAuthMixin, APIView):
     """POST /api/auth/logout/ — Clear cookies and blacklist refresh token."""
 
+    @extend_schema(request=None, responses=MESSAGE)
     def post(self, request):
         refresh_cookie = request.COOKIES.get(
             settings.SIMPLE_JWT["REFRESH_COOKIE"]
@@ -150,6 +161,7 @@ class LogoutView(PublicAuthMixin, APIView):
 class RefreshView(PublicAuthMixin, APIView):
     """POST /api/auth/refresh/ — Rotate refresh token and issue new access token."""
 
+    @extend_schema(request=None, responses=MESSAGE)
     def post(self, request):
         refresh_cookie = request.COOKIES.get(
             settings.SIMPLE_JWT["REFRESH_COOKIE"]
@@ -187,6 +199,7 @@ class CSRFView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
 
+    @extend_schema(responses=CSRF_TOKEN)
     def get(self, request):
         csrf_token = get_token(request)
         return Response({"csrfToken": csrf_token})

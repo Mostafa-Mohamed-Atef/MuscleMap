@@ -249,7 +249,7 @@
   background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer;
 }
 .muscle-list-item:hover { background: var(--bg-hover); }
-.muscle-list-item span:nth-child(2) { flex: 1; }
+.muscle-list-item span:nth-child(2):not(:last-child) { flex: 1; }
 .muscle-list-sets { margin-inline-start: auto; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 
 /* ─── Exercise charts ────────────────────────────────────────── */

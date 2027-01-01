@@ -4,6 +4,8 @@
 
 Built with Django REST Framework, PostgreSQL, React and TypeScript.
 
+![The body map: choosing the chest, then the hamstrings on the back view, shows their weekly sets and matching exercises](docs/heatmap.gif)
+
 ## Features
 
 - **Training heatmap:** front and back body map for the last 7 or 28 days, with the muscles you missed
@@ -11,6 +13,21 @@ Built with Django REST Framework, PostgreSQL, React and TypeScript.
 - **Workout logging:** warm-up sets, "last time: 60 kg × 8" hints, values saved automatically
 - **Exercise library:** 41 built-in exercises, plus your own in any language
 - **Lasting history:** past sessions keep their sets when you delete an exercise or workout
+
+## Screenshots
+
+| Progress of one exercise | Logging a session |
+|---|---|
+| ![One-rep max and volume charts for the back squat](docs/progress.png) | ![A push day session with two completed bench press sets](docs/session.png) |
+
+<details>
+<summary>On a phone</summary>
+
+<img src="docs/phone.png" width="600" alt="The body map and a workout session on a phone screen">
+
+</details>
+
+The pictures show the sample data of the demo account.
 
 ## Quick start
 

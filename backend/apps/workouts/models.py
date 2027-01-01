@@ -108,7 +108,9 @@ class SessionExercise(models.Model):
     session = models.ForeignKey(
         WorkoutSession, related_name="exercises", on_delete=models.CASCADE
     )
-    exercise = models.ForeignKey(Exercise, on_delete=models.CASCADE)
+    # RESTRICT keeps training history when an exercise is deleted on its own,
+    # but still lets a whole account be deleted.
+    exercise = models.ForeignKey(Exercise, on_delete=models.RESTRICT)
     workout_exercise = models.ForeignKey(
         WorkoutExercise, null=True, blank=True, on_delete=models.SET_NULL,
         help_text="Link back to the template slot this was copied from",

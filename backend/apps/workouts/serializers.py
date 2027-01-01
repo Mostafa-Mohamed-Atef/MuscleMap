@@ -1,16 +1,29 @@
 from rest_framework import serializers
 
+from apps.muscles.models import Exercise
 from apps.muscles.serializers import ExerciseSerializer
+
 from .models import (
-    Workout, WorkoutExercise, WorkoutSession,
-    SessionExercise, ExerciseSet,
+    ExerciseSet,
+    SessionExercise,
+    Workout,
+    WorkoutExercise,
+    WorkoutSession,
 )
+
+
+class VisibleExerciseField(serializers.PrimaryKeyRelatedField):
+    """Accept only exercises that the current user is allowed to use."""
+
+    def get_queryset(self):
+        return Exercise.objects.visible_to(self.context["request"].user)
 
 
 # ─── Workout Template Serializers ────────────────────────────
 
 class WorkoutExerciseSerializer(serializers.ModelSerializer):
     """Serializer for exercise slots within a workout template."""
+    exercise = VisibleExerciseField()
     exercise_detail = ExerciseSerializer(source="exercise", read_only=True)
 
     class Meta:
@@ -19,12 +32,13 @@ class WorkoutExerciseSerializer(serializers.ModelSerializer):
             "id", "exercise", "exercise_detail", "order",
             "notes", "video_url",
         ]
+        read_only_fields = ["id", "order"]
 
 
 class WorkoutSerializer(serializers.ModelSerializer):
     """Full workout template serializer with nested exercises."""
     exercises = WorkoutExerciseSerializer(many=True, read_only=True)
-    session_count = serializers.SerializerMethodField()
+    session_count = serializers.IntegerField(read_only=True, default=0)
 
     class Meta:
         model = Workout
@@ -34,9 +48,6 @@ class WorkoutSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
 
-    def get_session_count(self, obj):
-        return obj.sessions.count()
-
     def create(self, validated_data):
         validated_data["user"] = self.context["request"].user
         return super().create(validated_data)
@@ -44,8 +55,8 @@ class WorkoutSerializer(serializers.ModelSerializer):
 
 class WorkoutListSerializer(serializers.ModelSerializer):
     """Lightweight workout serializer for list views."""
-    exercise_count = serializers.SerializerMethodField()
-    session_count = serializers.SerializerMethodField()
+    exercise_count = serializers.IntegerField(read_only=True, default=0)
+    session_count = serializers.IntegerField(read_only=True, default=0)
 
     class Meta:
         model = Workout
@@ -54,12 +65,6 @@ class WorkoutListSerializer(serializers.ModelSerializer):
             "exercise_count", "session_count",
             "created_at", "updated_at",
         ]
-
-    def get_exercise_count(self, obj):
-        return obj.exercises.count()
-
-    def get_session_count(self, obj):
-        return obj.sessions.count()
 
 
 # ─── Session Logging Serializers ─────────────────────────────
@@ -73,7 +78,11 @@ class ExerciseSetSerializer(serializers.ModelSerializer):
             "id", "set_number", "reps", "weight_kg",
             "is_warmup", "is_dropset", "rpe", "notes", "completed",
         ]
-        read_only_fields = ["id"]
+        read_only_fields = ["id", "set_number"]
+        extra_kwargs = {
+            "weight_kg": {"min_value": 0},
+            "rpe": {"min_value": 1, "max_value": 10},
+        }
 
 
 class SessionExerciseSerializer(serializers.ModelSerializer):
@@ -102,13 +111,13 @@ class WorkoutSessionSerializer(serializers.ModelSerializer):
             "duration_min", "notes", "completed", "exercises",
             "created_at",
         ]
-        read_only_fields = ["id", "created_at"]
+        read_only_fields = ["id", "workout", "created_at"]
 
 
 class WorkoutSessionListSerializer(serializers.ModelSerializer):
     """Lightweight session serializer for list views."""
     workout_name = serializers.CharField(source="workout.name", read_only=True, default=None)
-    exercise_count = serializers.SerializerMethodField()
+    exercise_count = serializers.IntegerField(read_only=True, default=0)
 
     class Meta:
         model = WorkoutSession
@@ -117,11 +126,13 @@ class WorkoutSessionListSerializer(serializers.ModelSerializer):
             "duration_min", "completed", "exercise_count", "created_at",
         ]
 
-    def get_exercise_count(self, obj):
-        return obj.exercises.count()
-
 
 class StartSessionSerializer(serializers.Serializer):
     """Serializer for starting a new session from a workout template."""
     performed_at = serializers.DateField()
     notes = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class ReorderSerializer(serializers.Serializer):
+    """The ids of every exercise slot in a workout, in the wanted order."""
+    order = serializers.ListField(child=serializers.UUIDField())

@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import MuscleGroup, Muscle, Exercise, ExerciseMuscle
+from .models import Exercise, ExerciseMuscle, Muscle, MuscleGroup
 
 
 class MuscleInline(admin.TabularInline):
@@ -32,8 +32,7 @@ class ExerciseMuscleInline(admin.TabularInline):
 
 @admin.register(Exercise)
 class ExerciseAdmin(admin.ModelAdmin):
-    list_display = ("name", "user", "created_at")
-    list_filter = ("created_at",)
+    list_display = ("name", "user", "is_archived", "created_at")
+    list_filter = ("is_archived", "created_at")
     search_fields = ("name",)
-    prepopulated_fields = {"slug": ("name",)}
     inlines = [ExerciseMuscleInline]

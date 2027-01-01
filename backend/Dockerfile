@@ -1,23 +1,19 @@
 FROM python:3.14-slim
 
-ENV PYTHONDONTWRITEBYTECODE=1
-ENV PYTHONUNBUFFERED=1
-
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 
-# Install system dependencies for psycopg
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libpq-dev gcc && \
-    rm -rf /var/lib/apt/lists/*
-
-# Install Python dependencies
+# "production" or "development"
+ARG REQUIREMENTS=production
 COPY requirements/ requirements/
-RUN pip install --no-cache-dir -r requirements/development.txt
+RUN pip install --no-cache-dir -r requirements/${REQUIREMENTS}.txt
 
-# Copy project
 COPY . .
+ENV DJANGO_SETTINGS_MODULE=config.settings.production
+# The key is only needed to load the settings; it is not kept in the image
+RUN SECRET_KEY=build-only python manage.py collectstatic --noinput
 
+RUN useradd --create-home app
+USER app
 EXPOSE 8000
-
-# Run migrations, seed data, then start the dev server
-CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py seed_muscles && python manage.py runserver 0.0.0.0:8000"]
+CMD ["sh", "start.sh"]

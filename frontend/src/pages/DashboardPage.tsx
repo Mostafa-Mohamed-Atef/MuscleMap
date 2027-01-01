@@ -1,91 +1,92 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { AnimatePresence } from 'framer-motion';
-import { BodyMap, MuscleDetailPanel } from '../components/muscle-map/BodyMap';
+import { Calendar, ChevronRight, Dumbbell } from 'lucide-react';
+import { statsApi } from '../api/stats';
 import { workoutsApi } from '../api/workouts';
-import type { MuscleMapEntry } from '../types';
-import { Dumbbell, Calendar, ChevronRight } from 'lucide-react';
+import { BodyMap } from '../components/muscle-map/BodyMap';
+import { MuscleDetailPanel } from '../components/muscle-map/MuscleDetailPanel';
+import { MuscleList } from '../components/muscle-map/MuscleList';
+import { SummaryTiles } from '../components/muscle-map/SummaryTiles';
 import '../components/muscle-map/Dashboard.css';
 
+const RANGES = [
+  { days: 7, label: 'Last 7 days' },
+  { days: 28, label: 'Last 28 days' },
+];
+
+const muscleStats = (days: number) => ({
+  queryKey: ['stats', 'muscles', days],
+  queryFn: () => statsApi.getMuscles(days).then((r) => r.data),
+});
+
 export function DashboardPage() {
-  const [selectedMuscle, setSelectedMuscle] = useState<MuscleMapEntry | null>(null);
+  const [days, setDays] = useState(7);
+  const [selectedSlug, setSelectedSlug] = useState<string>();
 
-  const { data: workoutData } = useQuery({
-    queryKey: ['workouts'],
-    queryFn: () => workoutsApi.getWorkouts().then((r) => r.data),
+  const { data: stats = [], isError } = useQuery({ ...muscleStats(days), placeholderData: keepPreviousData });
+  const { data: week = [] } = useQuery(muscleStats(7));
+  const { data: summary } = useQuery({
+    queryKey: ['stats', 'summary'],
+    queryFn: () => statsApi.getSummary().then((r) => r.data),
   });
-
-  const workouts = workoutData?.results ?? [];
+  const { data: workouts = [] } = useQuery({
+    queryKey: ['workouts'],
+    queryFn: () => workoutsApi.getWorkouts().then((r) => r.data.results),
+  });
+  const selected = stats.find((muscle) => muscle.slug === selectedSlug);
 
   return (
     <div className="dashboard animate-fade-in">
       <div className="dashboard-header">
         <h1 className="page-title">Dashboard</h1>
-        <p className="page-subtitle">Click a muscle group to explore exercises</p>
+        <p className="page-subtitle">How much you trained each muscle</p>
       </div>
 
-      <div className="dashboard-grid">
-        {/* Left: Body Map */}
-        <div className="glass-card" style={{ padding: 'var(--space-6)' }}>
-          <BodyMap
-            onMuscleSelect={setSelectedMuscle}
-            selectedMuscle={selectedMuscle}
-          />
-        </div>
+      <SummaryTiles summary={summary} week={week} />
 
-        {/* Right: Muscle Detail or Empty State */}
-        <AnimatePresence mode="wait">
-          {selectedMuscle ? (
-            <MuscleDetailPanel
-              key={selectedMuscle.slug}
-              muscle={selectedMuscle}
-              onClose={() => setSelectedMuscle(null)}
-            />
-          ) : (
-            <div className="glass-card" style={{ padding: 'var(--space-8)', textAlign: 'center' }}>
-              <Dumbbell size={48} style={{ color: 'var(--text-muted)', marginBottom: 'var(--space-4)' }} />
-              <h3 style={{ fontSize: 'var(--text-lg)', fontWeight: 600, marginBottom: 'var(--space-2)' }}>
-                Select a Muscle
-              </h3>
-              <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)' }}>
-                Click on any muscle in the body map to see its exercises and add it to your workouts
-              </p>
-            </div>
-          )}
-        </AnimatePresence>
+      <div className="toolbar">
+        <div className="view-toggle" role="group" aria-label="Time range">
+          {RANGES.map((range) => (
+            <button
+              key={range.days}
+              className={`view-btn ${days === range.days ? 'view-btn-active' : ''}`}
+              onClick={() => setDays(range.days)}
+              aria-pressed={days === range.days}
+            >
+              {range.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Recent Workouts */}
-      <div className="recent-section">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h2 className="panel-section-title" style={{ margin: 0 }}>
-            <Dumbbell size={16} />
-            Your Workouts
-          </h2>
-          <Link to="/workouts" className="btn btn-ghost btn-sm">
-            View All <ChevronRight size={14} />
-          </Link>
-        </div>
-
-        {workouts.length === 0 ? (
-          <div className="glass-card" style={{ padding: 'var(--space-8)', textAlign: 'center', marginTop: 'var(--space-4)' }}>
-            <p style={{ color: 'var(--text-muted)' }}>
-              No workouts yet.{' '}
-              <Link to="/workouts" style={{ color: 'var(--accent-primary)' }}>
-                Create your first workout →
-              </Link>
-            </p>
+      {isError ? (
+        <p className="empty-state glass-card">Could not load your training data. Refresh the page to try again.</p>
+      ) : (
+        <div className="dashboard-grid">
+          <div className="glass-card heatmap-card">
+            <BodyMap stats={stats} selectedSlug={selectedSlug} onSelect={setSelectedSlug} />
           </div>
+          {selected
+            ? <MuscleDetailPanel key={selected.slug} muscle={selected} onClose={() => setSelectedSlug(undefined)} />
+            : <MuscleList stats={stats} onSelect={setSelectedSlug} />}
+        </div>
+      )}
+
+      <section className="recent-section">
+        <div className="row-between">
+          <h2 className="section-title">Your workouts</h2>
+          <Link to="/workouts" className="btn btn-ghost btn-sm">View all <ChevronRight size={14} /></Link>
+        </div>
+        {workouts.length === 0 ? (
+          <p className="empty-state glass-card">No workouts yet. <Link to="/workouts">Create your first one</Link>.</p>
         ) : (
           <div className="recent-grid">
             {workouts.slice(0, 4).map((w) => (
               <Link key={w.id} to={`/workouts/${w.id}`} className="workout-card glass-card glass-card-hover">
                 <div className="workout-card-header">
-                  <span className="workout-card-title">{w.name}</span>
-                  <span className={`badge badge-${w.status === 'active' ? 'success' : 'secondary'}`}>
-                    {w.status}
-                  </span>
+                  <h3 className="card-title" dir="auto">{w.name}</h3>
+                  <span className={`badge badge-${w.status === 'active' ? 'success' : 'secondary'}`}>{w.status}</span>
                 </div>
                 <div className="workout-card-meta">
                   <span><Dumbbell size={12} /> {w.exercise_count} exercises</span>
@@ -95,7 +96,7 @@ export function DashboardPage() {
             ))}
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }

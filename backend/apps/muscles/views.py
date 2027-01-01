@@ -1,19 +1,15 @@
-from rest_framework import generics, filters, status
-from rest_framework.permissions import IsAuthenticated, AllowAny
-from rest_framework.response import Response
-from rest_framework.views import APIView
-from django_filters.rest_framework import DjangoFilterBackend
-from django.utils.decorators import method_decorator
-from django.views.decorators.cache import cache_page
+from django.db import transaction
+from django.db.models import Q
+from django_filters.rest_framework import BooleanFilter, CharFilter, DjangoFilterBackend, FilterSet
+from rest_framework import generics
+from rest_framework.permissions import SAFE_METHODS, AllowAny, IsAuthenticated
 
-from common.permissions import IsOwner
-from .models import MuscleGroup, Muscle, Exercise
+from .models import Exercise, Muscle, MuscleGroup
 from .serializers import (
+    ExerciseCreateSerializer,
+    ExerciseSerializer,
     MuscleGroupSerializer,
     MuscleSerializer,
-    MuscleMapSerializer,
-    ExerciseSerializer,
-    ExerciseCreateSerializer,
 )
 
 
@@ -55,30 +51,25 @@ class MuscleDetailView(generics.RetrieveAPIView):
     lookup_field = "slug"
 
 
-class MuscleMapView(APIView):
-    """
-    GET /api/muscles/map/ — Optimized endpoint for the body map component.
-    Returns all muscles with svg_id mappings in a single request.
-    Cached for 24 hours since muscle data rarely changes.
-    """
+class ExerciseFilter(FilterSet):
+    muscle = CharFilter(field_name="muscle_targets__muscle__slug")
+    mine = BooleanFilter(field_name="user", lookup_expr="isnull", exclude=True)
 
-    permission_classes = [AllowAny]
-
-    @method_decorator(cache_page(60 * 60 * 24))  # 24h cache
-    def get(self, request):
-        muscles = Muscle.objects.select_related("muscle_group").all()
-        serializer = MuscleMapSerializer(muscles, many=True)
-        return Response(serializer.data)
+    class Meta:
+        model = Exercise
+        fields = ["muscle", "mine"]
 
 
 class ExerciseListCreateView(generics.ListCreateAPIView):
     """
-    GET  /api/exercises/ — List user's exercises (searchable).
+    GET  /api/exercises/ — Library and own exercises.
+                           Filters: ?search=, ?muscle=<slug>, ?mine=true
     POST /api/exercises/ — Create a new exercise.
     """
 
     permission_classes = [IsAuthenticated]
-    filter_backends = [filters.SearchFilter, filters.OrderingFilter, DjangoFilterBackend]
+    queryset = Exercise.objects.none()  # for the API docs; see get_queryset
+    filterset_class = ExerciseFilter
     search_fields = ["name", "description"]
     ordering_fields = ["name", "created_at"]
     ordering = ["name"]
@@ -89,22 +80,20 @@ class ExerciseListCreateView(generics.ListCreateAPIView):
         return ExerciseSerializer
 
     def get_queryset(self):
-        return (
-            Exercise.objects
-            .filter(user=self.request.user)
-            .prefetch_related("muscle_targets__muscle")
+        return Exercise.objects.visible_to(self.request.user).prefetch_related(
+            "muscle_targets__muscle"
         )
 
 
 class ExerciseDetailView(generics.RetrieveUpdateDestroyAPIView):
     """
-    GET    /api/exercises/{slug}/ — Exercise detail with muscle targets.
-    PATCH  /api/exercises/{slug}/ — Update own exercise.
-    DELETE /api/exercises/{slug}/ — Delete own exercise.
+    GET    /api/exercises/{id}/ — Exercise detail with muscle targets.
+    PATCH  /api/exercises/{id}/ — Update own exercise.
+    DELETE /api/exercises/{id}/ — Delete own exercise, or archive it if it
+                                  was used in a session.
     """
 
-    permission_classes = [IsAuthenticated, IsOwner]
-    lookup_field = "slug"
+    permission_classes = [IsAuthenticated]
 
     def get_serializer_class(self):
         if self.request.method in ("PATCH", "PUT"):
@@ -112,29 +101,19 @@ class ExerciseDetailView(generics.RetrieveUpdateDestroyAPIView):
         return ExerciseSerializer
 
     def get_queryset(self):
-        return (
-            Exercise.objects
-            .filter(user=self.request.user)
-            .prefetch_related("muscle_targets__muscle")
-        )
+        user = self.request.user
+        if self.request.method in SAFE_METHODS:
+            # Archived exercises stay readable, because past sessions link to them
+            exercises = Exercise.objects.filter(Q(user=None) | Q(user=user))
+        else:
+            exercises = Exercise.objects.filter(user=user, is_archived=False)
+        return exercises.prefetch_related("muscle_targets__muscle")
 
-
-class MuscleExercisesView(generics.ListAPIView):
-    """
-    GET /api/muscles/{slug}/exercises/ — List exercises targeting a specific muscle.
-    """
-
-    serializer_class = ExerciseSerializer
-    permission_classes = [IsAuthenticated]
-
-    def get_queryset(self):
-        muscle_slug = self.kwargs["slug"]
-        return (
-            Exercise.objects
-            .filter(
-                user=self.request.user,
-                muscle_targets__muscle__slug=muscle_slug,
-            )
-            .prefetch_related("muscle_targets__muscle")
-            .distinct()
-        )
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        instance.workoutexercise_set.all().delete()
+        if instance.sessionexercise_set.exists():
+            instance.is_archived = True
+            instance.save(update_fields=["is_archived"])
+        else:
+            instance.delete()

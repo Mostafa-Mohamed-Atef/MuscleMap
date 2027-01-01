@@ -1,10 +1,11 @@
 import { NavLink, Outlet, useNavigate } from 'react-router';
 import { useAuth } from '../../context/AuthContext';
-import { Home, Dumbbell, ListChecks, User, LogOut, Zap } from 'lucide-react';
+import { BookOpen, Home, Dumbbell, ListChecks, User, LogOut, Zap } from 'lucide-react';
 import './AppShell.css';
 
 const navItems = [
   { path: '/', icon: Home, label: 'Dashboard' },
+  { path: '/exercises', icon: BookOpen, label: 'Exercises' },
   { path: '/workouts', icon: Dumbbell, label: 'Workouts' },
   { path: '/sessions', icon: ListChecks, label: 'Sessions' },
   { path: '/profile', icon: User, label: 'Profile' },
@@ -32,6 +33,7 @@ export function AppShell() {
             <NavLink
               key={item.path}
               to={item.path}
+              aria-label={item.label}
               end={item.path === '/'}
               className={({ isActive }) =>
                 `nav-link ${isActive ? 'nav-link-active' : ''}`
@@ -55,7 +57,7 @@ export function AppShell() {
               <span className="user-email">{user?.email}</span>
             </div>
           </div>
-          <button className="btn btn-ghost btn-sm" onClick={handleLogout} title="Logout">
+          <button className="btn btn-ghost btn-sm" onClick={handleLogout} title="Log out" aria-label="Log out">
             <LogOut size={18} />
           </button>
         </div>

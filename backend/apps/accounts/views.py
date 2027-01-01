@@ -1,16 +1,26 @@
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
 from django.middleware.csrf import get_token
-from rest_framework import generics, status
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import generics, serializers, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
-from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.tokens import RefreshToken
 
-from .serializers import RegisterSerializer, LoginSerializer, UserSerializer
+from .authentication import enforce_csrf
+from .serializers import LoginSerializer, RegisterSerializer, UserSerializer
 
 User = get_user_model()
+
+# Response shapes for the API docs
+MESSAGE = inline_serializer("Message", {"message": serializers.CharField()})
+SIGNED_IN = inline_serializer(
+    "SignedIn", {"message": serializers.CharField(), "user": UserSerializer()}
+)
+CSRF_TOKEN = inline_serializer("CSRFToken", {"csrfToken": serializers.CharField()})
 
 
 def _set_auth_cookies(response, access_token, refresh_token):
@@ -51,12 +61,28 @@ def _clear_auth_cookies(response):
     return response
 
 
-class RegisterView(generics.CreateAPIView):
+class PublicAuthMixin:
+    """
+    For endpoints used while signed out. They ignore the access cookie, so an
+    outdated one cannot block signing in, but they still check the CSRF token.
+    """
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        enforce_csrf(request)
+
+
+class RegisterView(PublicAuthMixin, generics.CreateAPIView):
     """POST /api/auth/register/ — Create a new user account."""
 
     serializer_class = RegisterSerializer
-    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "register"
 
+    @extend_schema(responses={201: SIGNED_IN})
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -73,18 +99,22 @@ class RegisterView(generics.CreateAPIView):
         return _set_auth_cookies(response, refresh.access_token, refresh)
 
 
-class LoginView(APIView):
+class LoginView(PublicAuthMixin, APIView):
     """POST /api/auth/login/ — Authenticate and set token cookies."""
 
-    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"
 
+    @extend_schema(request=LoginSerializer, responses=SIGNED_IN)
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
+        email = serializer.validated_data["email"]
+        match = User.objects.filter(email__iexact=email).first()
         user = authenticate(
             request,
-            email=serializer.validated_data["email"],
+            email=match.email if match else email,
             password=serializer.validated_data["password"],
         )
 
@@ -92,12 +122,6 @@ class LoginView(APIView):
             return Response(
                 {"detail": "Invalid email or password."},
                 status=status.HTTP_401_UNAUTHORIZED,
-            )
-
-        if not user.is_active:
-            return Response(
-                {"detail": "Account is disabled."},
-                status=status.HTTP_403_FORBIDDEN,
             )
 
         refresh = RefreshToken.for_user(user)
@@ -111,11 +135,10 @@ class LoginView(APIView):
         return _set_auth_cookies(response, refresh.access_token, refresh)
 
 
-class LogoutView(APIView):
+class LogoutView(PublicAuthMixin, APIView):
     """POST /api/auth/logout/ — Clear cookies and blacklist refresh token."""
 
-    permission_classes = [IsAuthenticated]
-
+    @extend_schema(request=None, responses=MESSAGE)
     def post(self, request):
         refresh_cookie = request.COOKIES.get(
             settings.SIMPLE_JWT["REFRESH_COOKIE"]
@@ -135,11 +158,10 @@ class LogoutView(APIView):
         return _clear_auth_cookies(response)
 
 
-class RefreshView(APIView):
+class RefreshView(PublicAuthMixin, APIView):
     """POST /api/auth/refresh/ — Rotate refresh token and issue new access token."""
 
-    permission_classes = [AllowAny]
-
+    @extend_schema(request=None, responses=MESSAGE)
     def post(self, request):
         refresh_cookie = request.COOKIES.get(
             settings.SIMPLE_JWT["REFRESH_COOKIE"]
@@ -156,14 +178,14 @@ class RefreshView(APIView):
             # Blacklist old token (rotation is enabled)
             old_refresh.blacklist()
             # Issue new tokens for the same user
-            user = User.objects.get(id=old_refresh["user_id"])
+            user = User.objects.get(id=old_refresh["user_id"], is_active=True)
             new_refresh = RefreshToken.for_user(user)
             response = Response(
                 {"message": "Token refreshed."},
                 status=status.HTTP_200_OK,
             )
             return _set_auth_cookies(response, new_refresh.access_token, new_refresh)
-        except TokenError:
+        except (TokenError, User.DoesNotExist):
             response = Response(
                 {"detail": "Invalid or expired refresh token."},
                 status=status.HTTP_401_UNAUTHORIZED,
@@ -174,8 +196,10 @@ class RefreshView(APIView):
 class CSRFView(APIView):
     """GET /api/auth/csrf/ — Return a CSRF token for the frontend."""
 
+    authentication_classes = []
     permission_classes = [AllowAny]
 
+    @extend_schema(responses=CSRF_TOKEN)
     def get(self, request):
         csrf_token = get_token(request)
         return Response({"csrfToken": csrf_token})

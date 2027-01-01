@@ -15,14 +15,14 @@
 
 .dashboard-grid {
   display: grid;
-  grid-template-columns: 1fr 380px;
+  grid-template-columns: minmax(0, 1fr) 380px;
   gap: var(--space-8);
   align-items: start;
 }
 
 @media (max-width: 1024px) {
   .dashboard-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -79,6 +79,11 @@
 }
 
 /* Style the SVG polygons rendered by react-body-highlighter */
+.body-map-model-wrapper polygon[style*="-selected"] {
+  stroke: var(--text-primary);
+  stroke-width: 0.7;
+}
+
 .body-map-model-wrapper polygon {
   transition: fill 0.2s ease, opacity 0.2s ease;
   cursor: pointer;
@@ -86,43 +91,6 @@
 
 .body-map-model-wrapper polygon:hover {
   filter: drop-shadow(0 0 6px hsla(245, 80%, 65%, 0.5));
-}
-
-.body-map-hint {
-  font-size: var(--text-xs);
-  color: var(--text-muted);
-  text-align: center;
-}
-
-/* ─── Hover Tooltip ──────────────────────────────────────────── */
-.muscle-tooltip {
-  position: absolute;
-  bottom: -8px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--bg-secondary);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-4);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  z-index: 10;
-  pointer-events: none;
-  white-space: nowrap;
-  box-shadow: var(--shadow-lg);
-}
-
-.tooltip-name {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.tooltip-group {
-  font-size: var(--text-xs);
-  color: var(--text-muted);
 }
 
 /* ─── Muscle Detail Panel ────────────────────────────────────── */
@@ -241,7 +209,61 @@
 
 .workout-card-meta {
   display: flex;
-  gap: var(--space-4);
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
   font-size: var(--text-xs);
   color: var(--text-muted);
 }
+
+/* ─── Heatmap extras ─────────────────────────────────────────── */
+.heatmap-card { padding: var(--space-6); }
+
+.heatmap-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2) var(--space-4);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+.heatmap-legend li { display: flex; align-items: center; gap: var(--space-2); }
+.swatch { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+.stat-tile { padding: var(--space-5); }
+@media (max-width: 1100px) { .stat-grid { grid-template-columns: repeat(2, 1fr); } }
+.stat-label { font-size: var(--text-sm); color: var(--text-secondary); }
+.stat-value { font-size: var(--text-2xl); font-weight: 700; }
+.stat-note { font-size: var(--text-xs); color: var(--text-secondary); }
+
+.muscle-list { display: flex; flex-direction: column; max-height: 460px; overflow-y: auto; }
+.muscle-list-item {
+  display: flex; align-items: center; gap: var(--space-3);
+  width: 100%; padding: var(--space-2); text-align: start;
+  font: inherit; font-size: var(--text-sm); color: var(--text-primary);
+  background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer;
+}
+.muscle-list-item:hover { background: var(--bg-hover); }
+.muscle-list-item span:nth-child(2):not(:last-child) { flex: 1; }
+.muscle-list-sets { margin-inline-start: auto; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+
+/* ─── Exercise charts ────────────────────────────────────────── */
+.chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: var(--space-6); }
+.chart { height: 260px; }
+.chart-tooltip {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+}
+.chart-tooltip strong { display: block; font-size: var(--text-sm); color: var(--text-primary); }
+.data-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.data-table th, .data-table td { padding: var(--space-2); text-align: start; border-bottom: 1px solid var(--border); }
+.table-scroll { overflow-x: auto; }

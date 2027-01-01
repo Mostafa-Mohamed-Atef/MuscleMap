@@ -20,6 +20,11 @@ class RegisterSerializer(serializers.ModelSerializer):
             "first_name", "last_name",
         ]
 
+    def validate_email(self, value):
+        if User.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError("A user with this email already exists.")
+        return value.lower()
+
     def validate(self, attrs):
         if attrs["password"] != attrs["password_confirm"]:
             raise serializers.ValidationError(
@@ -47,7 +52,7 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             "id", "email", "username", "first_name", "last_name",
-            "date_of_birth", "height_cm", "weight_kg", "avatar",
+            "date_of_birth", "height_cm", "weight_kg",
             "created_at", "updated_at",
         ]
         read_only_fields = ["id", "email", "created_at", "updated_at"]

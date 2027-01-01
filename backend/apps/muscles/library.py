@@ -1,20 +1,9 @@
 """
-Management command to seed the database with anatomical muscle data.
-Maps each muscle to the SVG region IDs used by react-muscle-highlighter.
+Built-in muscles and exercises.
 
-Usage:
-    python manage.py seed_muscles
-    python manage.py seed_muscles --clear   # Delete all muscles first
+svg_id values are the region names used by react-body-highlighter, and
+body_side says which view (front/back) shows the muscle.
 """
-
-from django.core.management.base import BaseCommand
-
-from apps.muscles.models import MuscleGroup, Muscle
-
-
-# ─── Seed Data ───────────────────────────────────────────────
-# svg_id values correspond to react-muscle-highlighter region slugs.
-# body_side indicates which view (front/back) the muscle appears on.
 
 MUSCLE_DATA = [
     {
@@ -109,46 +98,54 @@ MUSCLE_DATA = [
     },
 ]
 
-
-class Command(BaseCommand):
-    help = "Seed the database with anatomical muscle groups and muscles."
-
-    def add_arguments(self, parser):
-        parser.add_argument(
-            "--clear",
-            action="store_true",
-            help="Delete all existing muscle data before seeding.",
-        )
-
-    def handle(self, *args, **options):
-        if options["clear"]:
-            self.stdout.write("Clearing existing muscle data...")
-            Muscle.objects.all().delete()
-            MuscleGroup.objects.all().delete()
-            self.stdout.write(self.style.WARNING("All muscle data deleted."))
-
-        groups_created = 0
-        muscles_created = 0
-
-        for group_data in MUSCLE_DATA:
-            muscles_list = group_data.pop("muscles")
-            group, created = MuscleGroup.objects.update_or_create(
-                slug=group_data["slug"],
-                defaults=group_data,
-            )
-            if created:
-                groups_created += 1
-
-            for muscle_data in muscles_list:
-                _, created = Muscle.objects.update_or_create(
-                    slug=muscle_data["slug"],
-                    defaults={**muscle_data, "muscle_group": group},
-                )
-                if created:
-                    muscles_created += 1
-
-        self.stdout.write(
-            self.style.SUCCESS(
-                f"Seeding complete: {groups_created} groups, {muscles_created} muscles created."
-            )
-        )
+# Exercise name -> estimated share of a set that each muscle receives.
+# These are rough training estimates, not EMG measurements.
+EXERCISE_DATA = {
+    # Chest
+    "Barbell Bench Press": {"pectoralis-major": 100, "triceps": 50, "front-deltoids": 50},
+    "Incline Dumbbell Press": {"pectoralis-major": 100, "front-deltoids": 60, "triceps": 40},
+    "Dumbbell Bench Press": {"pectoralis-major": 100, "triceps": 40, "front-deltoids": 50},
+    "Cable Fly": {"pectoralis-major": 100, "front-deltoids": 30},
+    "Push-Up": {"pectoralis-major": 90, "triceps": 50, "front-deltoids": 40, "abdominals": 20},
+    "Chest Dip": {"pectoralis-major": 90, "triceps": 70, "front-deltoids": 40},
+    # Back
+    "Pull-Up": {"latissimus-dorsi": 100, "biceps": 50, "back-deltoids": 30, "forearms": 30},
+    "Lat Pulldown": {"latissimus-dorsi": 100, "biceps": 50, "back-deltoids": 30},
+    "Barbell Row": {"latissimus-dorsi": 100, "trapezius": 60, "biceps": 50, "back-deltoids": 50, "lower-back": 30},
+    "Seated Cable Row": {"latissimus-dorsi": 100, "trapezius": 60, "biceps": 50, "back-deltoids": 40},
+    "One-Arm Dumbbell Row": {"latissimus-dorsi": 100, "biceps": 50, "back-deltoids": 40, "trapezius": 40},
+    "Barbell Shrug": {"trapezius": 100, "forearms": 40},
+    "Back Extension": {"lower-back": 100, "gluteus-maximus": 50, "hamstrings": 50},
+    # Shoulders
+    "Overhead Press": {"front-deltoids": 100, "triceps": 50, "trapezius": 30, "abdominals": 20},
+    "Dumbbell Shoulder Press": {"front-deltoids": 100, "triceps": 50},
+    "Lateral Raise": {"front-deltoids": 80, "back-deltoids": 40, "trapezius": 30},
+    "Face Pull": {"back-deltoids": 100, "trapezius": 60},
+    "Reverse Fly": {"back-deltoids": 100, "trapezius": 50},
+    # Arms
+    "Barbell Curl": {"biceps": 100, "forearms": 40},
+    "Dumbbell Curl": {"biceps": 100, "forearms": 30},
+    "Hammer Curl": {"biceps": 80, "forearms": 70},
+    "Triceps Pushdown": {"triceps": 100},
+    "Overhead Triceps Extension": {"triceps": 100},
+    "Close-Grip Bench Press": {"triceps": 100, "pectoralis-major": 60, "front-deltoids": 40},
+    "Wrist Curl": {"forearms": 100},
+    # Core
+    "Crunch": {"abdominals": 100, "obliques": 30},
+    "Plank": {"abdominals": 100, "obliques": 50, "lower-back": 20},
+    "Hanging Leg Raise": {"abdominals": 100, "obliques": 40, "forearms": 20},
+    "Russian Twist": {"obliques": 100, "abdominals": 60},
+    # Legs and glutes
+    "Back Squat": {"quadriceps": 100, "gluteus-maximus": 70, "adductors": 40, "lower-back": 30, "hamstrings": 30},
+    "Front Squat": {"quadriceps": 100, "gluteus-maximus": 60, "abdominals": 30},
+    "Leg Press": {"quadriceps": 100, "gluteus-maximus": 50, "adductors": 30},
+    "Walking Lunge": {"quadriceps": 90, "gluteus-maximus": 80, "hamstrings": 40, "adductors": 30},
+    "Leg Extension": {"quadriceps": 100},
+    "Leg Curl": {"hamstrings": 100, "calves": 20},
+    "Romanian Deadlift": {"hamstrings": 100, "gluteus-maximus": 80, "lower-back": 50, "forearms": 30},
+    "Deadlift": {"lower-back": 90, "gluteus-maximus": 90, "hamstrings": 80, "trapezius": 50, "quadriceps": 40, "forearms": 40},
+    "Hip Thrust": {"gluteus-maximus": 100, "hamstrings": 40},
+    "Hip Abduction": {"abductors": 100, "gluteus-maximus": 40},
+    "Hip Adduction": {"adductors": 100},
+    "Standing Calf Raise": {"calves": 100},
+}

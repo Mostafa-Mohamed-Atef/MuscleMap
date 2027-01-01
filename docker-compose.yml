@@ -51,7 +51,7 @@ services:
     # Override the CMD to use the development settings
     command: >
       sh -c "python manage.py migrate --noinput &&
-             python manage.py seed_muscles &&
+             python manage.py seed_library &&
              python manage.py runserver 0.0.0.0:8000"
 
   frontend:

@@ -30,7 +30,7 @@ class Muscle(models.Model):
     """
     Individual muscle that maps to an SVG region on the body map.
     Each muscle has an svg_id that matches the DOM element ID in the
-    frontend SVG library (react-muscle-highlighter).
+    frontend SVG library (react-body-highlighter).
     """
 
     class BodySide(models.TextChoices):
@@ -65,10 +65,18 @@ class Muscle(models.Model):
         return self.name
 
 
+class ExerciseQuerySet(models.QuerySet):
+    def visible_to(self, user):
+        """Library exercises plus the user's own, without archived ones."""
+        return self.filter(
+            models.Q(user=None) | models.Q(user=user), is_archived=False
+        )
+
+
 class Exercise(models.Model):
     """
-    A user-created exercise that can appear in workouts.
-    Always owned by a single user (personal app).
+    An exercise that can appear in workouts.
+    Without a user it belongs to the built-in library, which is read-only.
     """
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -76,12 +84,19 @@ class Exercise(models.Model):
         settings.AUTH_USER_MODEL,
         related_name="exercises",
         on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        help_text="Empty for built-in library exercises",
     )
     name = models.CharField(max_length=200)
-    slug = models.SlugField(max_length=220)
     description = models.TextField(blank=True)
     video_url = models.URLField(blank=True, help_text="YouTube link for the exercise")
+    is_archived = models.BooleanField(
+        default=False, help_text="Hidden from lists, but kept for past sessions"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = ExerciseQuerySet.as_manager()
 
     class Meta:
         ordering = ["name"]
@@ -90,11 +105,13 @@ class Exercise(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["name", "user"],
-                name="unique_exercise_name_per_user",
+                condition=models.Q(is_archived=False),
+                name="unique_active_exercise_name_per_user",
             ),
             models.UniqueConstraint(
-                fields=["slug", "user"],
-                name="unique_exercise_slug_per_user",
+                fields=["name"],
+                condition=models.Q(user=None),
+                name="unique_library_exercise_name",
             ),
         ]
 
@@ -136,8 +153,8 @@ class ExerciseMuscle(models.Model):
         verbose_name_plural = "exercise–muscle links"
         constraints = [
             models.UniqueConstraint(
-                fields=["exercise", "muscle", "role"],
-                name="unique_exercise_muscle_role",
+                fields=["exercise", "muscle"],
+                name="unique_exercise_muscle",
             )
         ]
 

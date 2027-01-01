@@ -20,4 +20,4 @@ COPY . .
 EXPOSE 8000
 
 # Run migrations, seed data, then start the dev server
-CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py seed_muscles && python manage.py runserver 0.0.0.0:8000"]
+CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py seed_library && python manage.py runserver 0.0.0.0:8000"]

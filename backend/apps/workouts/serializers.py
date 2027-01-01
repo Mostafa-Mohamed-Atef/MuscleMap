@@ -8,18 +8,18 @@ from .models import (
 )
 
 
-class OwnExerciseField(serializers.PrimaryKeyRelatedField):
+class VisibleExerciseField(serializers.PrimaryKeyRelatedField):
     """Accept only exercises that the current user is allowed to use."""
 
     def get_queryset(self):
-        return Exercise.objects.filter(user=self.context["request"].user)
+        return Exercise.objects.visible_to(self.context["request"].user)
 
 
 # ─── Workout Template Serializers ────────────────────────────
 
 class WorkoutExerciseSerializer(serializers.ModelSerializer):
     """Serializer for exercise slots within a workout template."""
-    exercise = OwnExerciseField()
+    exercise = VisibleExerciseField()
     exercise_detail = ExerciseSerializer(source="exercise", read_only=True)
 
     class Meta:

@@ -1,5 +1,4 @@
 from django.db import transaction
-from django.utils.text import slugify
 from rest_framework import serializers
 
 from .models import MuscleGroup, Muscle, Exercise, ExerciseMuscle
@@ -58,14 +57,17 @@ class ExerciseMuscleSerializer(serializers.ModelSerializer):
 class ExerciseSerializer(serializers.ModelSerializer):
     """Full exercise serializer with muscle targets."""
     muscle_targets = ExerciseMuscleSerializer(many=True, read_only=True)
+    is_library = serializers.SerializerMethodField()
 
     class Meta:
         model = Exercise
         fields = [
-            "id", "name", "slug", "description", "video_url",
-            "muscle_targets", "created_at",
+            "id", "name", "description", "video_url",
+            "is_library", "is_archived", "muscle_targets", "created_at",
         ]
-        read_only_fields = ["id", "slug", "created_at"]
+
+    def get_is_library(self, obj) -> bool:
+        return obj.user_id is None
 
 
 class ExerciseCreateSerializer(serializers.ModelSerializer):
@@ -77,13 +79,13 @@ class ExerciseCreateSerializer(serializers.ModelSerializer):
         fields = ["name", "description", "video_url", "muscle_targets"]
 
     def validate_name(self, value):
-        same_name = Exercise.objects.filter(
-            user=self.context["request"].user, name__iexact=value
+        same_name = Exercise.objects.visible_to(self.context["request"].user).filter(
+            name__iexact=value
         )
         if self.instance:
             same_name = same_name.exclude(pk=self.instance.pk)
         if same_name.exists():
-            raise serializers.ValidationError("You already have an exercise with this name.")
+            raise serializers.ValidationError("An exercise with this name already exists.")
         return value
 
     def validate_muscle_targets(self, targets):
@@ -97,7 +99,6 @@ class ExerciseCreateSerializer(serializers.ModelSerializer):
         targets = validated_data.pop("muscle_targets", [])
         exercise = Exercise.objects.create(
             user=self.context["request"].user,
-            slug=slugify(validated_data["name"]),
             **validated_data,
         )
         self._save_targets(exercise, targets)
